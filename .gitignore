@@ -1,0 +1,25 @@
+# Data, caches and checkpoints must never be committed (Waymo non-commercial license)
+data/
+datasets/
+upstream/
+checkpoints/
+*.ckpt
+*.pt
+*.pth
+*.safetensors
+*.tfrecord*
+cache/
+metric_cache*/
+exp/
+*.pkl
+*.gz
+sensor_blobs/
+navsim_logs/
+maps/
+results/raw/**/*.parquet
+results/figures/**/*.jpg
+results/figures/gallery/
+results/figures/sanity/
+__pycache__/
+*.pyc
+.env
