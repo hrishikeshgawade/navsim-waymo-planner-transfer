@@ -48,3 +48,10 @@ Source: `src/waymo_open_dataset/protos/end_to_end_driving_data.proto`, `metrics/
   `lat_lng_threshold_multipliers=(1.0, 4.0)`, `decay_factor=0.1`; it needs `init_speed`. (The tutorial text says the code
   "won't be released"; the repo now contains it. We use the repo version.)
 - Tutorial glob for validation: `validation.tfrecord*`. Bucket naming differs (`test_2025...tfrecord-XXXXX-of-00266`), so check the val prefix in the bucket.
+
+## Checkpoints (downloaded 2026-12-03, SHA256)
+- navsim_baselines `ltf/ltf_seed_0.ckpt`: d08e97ba6beb937412697d619171553041622859e026a06935a2e0e118e6309d
+- navsim_baselines `transfuser/transfuser_seed_0.ckpt`: cfe7e2410a3409b3291e20b6b765e6b1a53cccd7ba5471f17dd0acb00e38faf3
+- FPD-Drive `base_v1.pt`: 110d173f55ac20a9e274ce344e39a7a1b7fa1b1a2fe15d0531698e0ceed03761 (matches upstream SHA256SUMS)
+- FPD-Drive `pro_v1.pt`: dfbcb3d447da98bcd501bbce00251d33d58c9c689d96e95370e5db0275b90fd1 (matches upstream SHA256SUMS)
+- DINOv2 ViT-S/14 reg4 `model.safetensors`: dca70548ecd7b03ffba6172c4db403014511b5ee6073f9fca72ba9e6e602a25d
