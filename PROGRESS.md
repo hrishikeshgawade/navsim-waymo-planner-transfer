@@ -20,3 +20,13 @@
 3. This session has no GPU and too little disk, and it can't reach HF → the compute machine is needed for everything heavy.
 4. Gate 0 is **not met**: downloads are not running and checkpoints are not loaded.
 5. Waiting on the human for A1–A4 + how I reach the compute machine.
+
+## 2026-12-03 (Day 3, compressed plan)
+- No GPU and no Waymo access in this session; user declined sharing a GCS token (fine). Waymo work runs on the user's laptop via `tools/wod_extract`.
+- Checkpoints downloaded + SHA256 recorded (METHODS_NOTES). FPD-Drive sums match upstream.
+- WOD-E2E facts taken from official protos/code (METHODS_NOTES): origin already rear axle, RFS code public (vendored verbatim in `vendor/`).
+- Built: TFRecord reader, WOD adapter, RFS wrapper, inspector tool, streaming fetch/extract tool. Tested on a SYNTHETIC WOD-format file only:
+  oracle path = top rater traj → RFS 9.5 (its rating); const-vel straight → RFS 6.0 (matches straight rater traj).
+- NAVSIM env rebuilt on Python 3.11 (`env/README_navsim_env.md`); LTF + TF-zero load all weights and run on a converted
+  synthetic frame: finite 8x3 output, ~0.16 s/sample on 4 CPU cores. GO_LEFT command → both bend left.
+- Not yet: any real data. NAVSIM navtest data download needs a decision (asked user). FPD-Drive / CLOVER wrappers not started.
