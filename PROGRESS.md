@@ -30,3 +30,5 @@
 - NAVSIM env rebuilt on Python 3.11 (`env/README_navsim_env.md`); LTF + TF-zero load all weights and run on a converted
   synthetic frame: finite 8x3 output, ~0.16 s/sample on 4 CPU cores. GO_LEFT command → both bend left.
 - Not yet: any real data. NAVSIM navtest data download needs a decision (asked user). FPD-Drive / CLOVER wrappers not started.
+- `scripts/run_e1.py`: one command, extracted WOD folder -> predictions parquet + ADE/FDE + RFS + per-intent table, for const_vel/LTF/TF-zero.
+  Tested end to end on the 1 synthetic frame only (those numbers mean nothing). LTF/TF-zero ~0.25 s/frame on CPU -> ~2 min for 479 frames.
