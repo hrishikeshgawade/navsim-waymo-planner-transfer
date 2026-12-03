@@ -7,15 +7,20 @@ constant velocity + constant yaw rate estimated from the last two predicted pose
 from __future__ import annotations
 
 import os
-import sys
+import sys  # noqa: F401
 from typing import Dict, List
 
 import numpy as np
 
+import importlib.util
+
+# Load the official file directly by path: our compiled protos also live in a package named
+# `waymo_open_dataset`, so a normal import would hit the wrong package.
 WOD_SRC = os.environ.get("WOD_SRC", "/home/user/upstream/waymo-open-dataset/src")
-if WOD_SRC not in sys.path:
-    sys.path.insert(0, WOD_SRC)
-from waymo_open_dataset.metrics.python import rater_feedback_utils  # noqa: E402
+_spec = importlib.util.spec_from_file_location(
+    "rater_feedback_utils", os.path.join(WOD_SRC, "waymo_open_dataset/metrics/python/rater_feedback_utils.py"))
+rater_feedback_utils = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(rater_feedback_utils)
 
 from src.planners.const_vel import ctrv_rollout, wrap  # noqa: E402
 
@@ -38,6 +43,6 @@ def rfs_batch(pred_poses: List[np.ndarray], pref_trajs: List[List[np.ndarray]],
     inf = np.stack([to_wod_5s(p) for p in pred_poses])[:, None]  # [B,1,20,2]
     probs = np.ones((len(pred_poses), 1))
     out = rater_feedback_utils.get_rater_feedback_score(
-        inf, probs, [list(t) for t in pref_trajs], [np.asarray(s, float) for s in pref_scores],
+        inf, probs, [[np.asarray(x, float) for x in t] for t in pref_trajs], [np.asarray(s, float) for s in pref_scores],
         np.asarray(init_speed, float))
     return out
