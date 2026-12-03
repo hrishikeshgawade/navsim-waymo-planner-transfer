@@ -88,6 +88,8 @@ def main():
     ap.add_argument("--out", default="wod_extracted")
     ap.add_argument("--tmp", default="wod_tmp_download")
     ap.add_argument("--score-only", action="store_true")
+    ap.add_argument("--no-score", action="store_true", help="skip the baseline scoring at the end")
+    ap.add_argument("--shard", default="0/1", help="i/n: process only files with index %% n == i (for parallel jobs)")
     a = ap.parse_args()
     out, tmp = Path(a.out), Path(a.tmp)
     done_dir = out / "_done"
@@ -95,8 +97,10 @@ def main():
     tmp.mkdir(exist_ok=True)
     if not a.score_only:
         files = sorted(x.strip() for x in gcloud("storage", "ls", BUCKET_GLOB).splitlines() if x.strip())
-        print(f"{len(files)} validation files in the bucket; processing the first {a.n_files}.")
-        for i, url in enumerate(files[: a.n_files], 1):
+        si, sn = (int(x) for x in a.shard.split("/"))
+        mine = [u for k, u in enumerate(files[: a.n_files]) if k % sn == si]
+        print(f"{len(files)} validation files in the bucket; this job (shard {a.shard}) does {len(mine)} of the first {a.n_files}.")
+        for i, url in enumerate(mine, 1):
             name = url.rsplit("/", 1)[-1]
             if (done_dir / name).exists():
                 continue
@@ -106,8 +110,9 @@ def main():
             n = extract(str(local), str(out))
             local.unlink()
             (done_dir / name).write_text(str(n))
-            print(f"[{i}/{a.n_files}] {name}: {n} scored frames kept, {time.time()-t0:.0f} s", flush=True)
-    score_baseline(out)
+            print(f"[{i}/{len(mine)}] {name}: {n} scored frames kept, {time.time()-t0:.0f} s", flush=True)
+    if not a.no_score:
+        score_baseline(out)
 
 
 if __name__ == "__main__":
