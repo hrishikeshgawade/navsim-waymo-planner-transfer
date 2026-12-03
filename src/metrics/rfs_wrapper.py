@@ -16,9 +16,9 @@ import importlib.util
 
 # Load the official file directly by path: our compiled protos also live in a package named
 # `waymo_open_dataset`, so a normal import would hit the wrong package.
-WOD_SRC = os.environ.get("WOD_SRC", "/home/user/upstream/waymo-open-dataset/src")
-_spec = importlib.util.spec_from_file_location(
-    "rater_feedback_utils", os.path.join(WOD_SRC, "waymo_open_dataset/metrics/python/rater_feedback_utils.py"))
+_VENDORED = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "vendor", "rater_feedback_utils.py")
+RFS_UTILS_PATH = os.environ.get("RFS_UTILS_PATH", _VENDORED)  # verbatim copy of the official file (Apache-2.0)
+_spec = importlib.util.spec_from_file_location("rater_feedback_utils", RFS_UTILS_PATH)
 rater_feedback_utils = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(rater_feedback_utils)
 
