@@ -31,3 +31,20 @@ Checkpoint SHA256: _pending (downloads not started, see PROGRESS.md)_.
   future lateral displacement) before mapping WOD-E2E commands.
 - WOD camera → NAVSIM camera mapping by extrinsic yaw (Day 1).
 - Waymo vehicle-frame origin → NAVSIM rear axle offset (Day 1).
+
+## WOD-E2E facts from the official code (waymo-open-dataset @ 99a4cb3, read 2026-12-03)
+Source: `src/waymo_open_dataset/protos/end_to_end_driving_data.proto`, `metrics/python/rater_feedback_utils.py`,
+`tutorial/tutorial_vision_based_e2e_driving.ipynb`.
+- **Frame origin is already the rear axle** ("origin (0,0,0) is at the middle of the ego vehicle's rear axle",
+  +x forward, +y left). **This contradicts the brief**, which assumed vehicle centre → **no longitudinal offset is applied.**
+- `past_states`: t in (-4 s, 0] at 4 Hz (pos, vel, accel). NAVSIM v1 uses 4 frames at 2 Hz → take t = -1.5, -1.0, -0.5, 0 s.
+- `future_states`: t in (0, 5 s] at 4 Hz, position only. ADE/FDE uses t = 0.5..4.0 s (every 2nd sample).
+- `intent`: UNKNOWN=0, GO_STRAIGHT=1, GO_LEFT=2, GO_RIGHT=3. The mapping to NAVSIM's one-hot order is still to be verified on navtest data.
+- Cameras (`CameraName.Name`): FRONT=1, FRONT_LEFT=2, FRONT_RIGHT=3, SIDE_LEFT=4, SIDE_RIGHT=5, REAR_LEFT=6, REAR=7, REAR_RIGHT=8.
+  The NAVSIM mapping is still to be confirmed by extrinsic yaw.
+- `preference_trajectories`: up to 3 rated trajectories (scores 0–10) are valid for **only one frame per run** (score -1 otherwise).
+  That frame is the evaluation frame: one prediction per segment.
+- **RFS code is public**: `rater_feedback_utils.get_rater_feedback_score(...)`, defaults `frequency=4`, `length_seconds=5`,
+  `lat_lng_threshold_multipliers=(1.0, 4.0)`, `decay_factor=0.1`; it needs `init_speed`. (The tutorial text says the code
+  "won't be released"; the repo now contains it. We use the repo version.)
+- Tutorial glob for validation: `validation.tfrecord*`. Bucket naming differs (`test_2025...tfrecord-XXXXX-of-00266`), so check the val prefix in the bucket.
