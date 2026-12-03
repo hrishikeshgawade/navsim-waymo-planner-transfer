@@ -1,0 +1,282 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>How the benchmarks work: study guide</title>
+<style>
+@page{size:Letter;margin:18mm 17mm 18mm 17mm}
+body{font:10.6pt/1.5 "DejaVu Sans",Arial,sans-serif;color:#16181d;margin:0}
+h1{font-size:23pt;line-height:1.1;margin:0 0 6pt;letter-spacing:-.01em}
+h2{font-size:14.5pt;margin:20pt 0 6pt;padding-top:6pt;border-top:2px solid #16181d;break-after:avoid;break-inside:avoid}
+h2+p,h3+p,h2+table,h3+table{break-before:avoid}
+h3{font-size:11.5pt;margin:12pt 0 4pt;break-after:avoid}
+p{margin:0 0 7pt}
+ul,ol{margin:0 0 8pt;padding-left:18pt}
+li{margin:2pt 0}
+table{border-collapse:collapse;width:100%;margin:4pt 0 10pt;font-size:9.6pt;break-inside:avoid}
+th,td{border:1px solid #c7cad1;padding:4pt 6pt;text-align:left;vertical-align:top}
+th{background:#eef0f3}
+.sub{color:#4a4f58;font-size:11pt;margin-bottom:10pt}
+.box{border:1.5px solid #ff4f00;border-radius:4pt;padding:8pt 10pt;margin:8pt 0 10pt;break-inside:avoid}
+.box p:last-child{margin:0}
+.key{background:#f4f5f7;border-left:3px solid #16181d;padding:7pt 10pt;margin:8pt 0;break-inside:avoid}
+.src{font-size:8.6pt;color:#5a5f68}
+code{font-family:"DejaVu Sans Mono",monospace;font-size:8.8pt;background:#f1f2f4;padding:0 2pt}
+.toc{columns:2;font-size:10pt;margin:6pt 0 0}
+.toc li{break-inside:avoid}
+.fig{margin:6pt 0 10pt;break-inside:avoid}
+.pb{break-before:page}
+.small{font-size:9pt;color:#4a4f58}
+</style></head><body>
+
+<h1>How the benchmarks work</h1>
+<p class="sub">Study guide for ROB 535 Team 11: “Do driving planners transfer? NAVSIM → WOD-E2E”. Written Dec 3, 2026, from our Q&amp;A.
+Facts marked <b>[code]</b> were checked in the official source (NAVSIM v1.1, waymo-open-dataset); facts marked <b>[recalled]</b> are from memory and should be double-checked before quoting.</p>
+
+<div class="box"><p><b>The whole project in three sentences.</b> Self-driving planners trained on NAVSIM are usually tested only on NAVSIM. We run them <b>unchanged</b> on Waymo’s WOD-E2E data, converting only the input format, and score them with Waymo’s own metric. Comparing against their NAVSIM results tells us whether leaderboard progress carries over to new cameras, cities and harder situations.</p></div>
+
+<ol class="toc">
+<li>Key terms</li><li>What a planner sees</li><li>How NAVSIM tests a planner</li><li>Three ways to test: open-loop, NAVSIM, closed-loop</li>
+<li>What NAVSIM checks, and what it misses</li><li>Training vs testing</li><li>ADE vs PDMS: why more data doesn’t fix ADE</li>
+<li>What WOD-E2E tests</li><li>Our project: what we compare and why it is valid</li><li>The gap, and is this a good project?</li><li>Why we download Waymo data this way</li><li>Limitations to put in the report</li></ol>
+
+<h2>1. Key terms</h2>
+<table>
+<tr><th style="width:24%">Term</th><th>Meaning</th></tr>
+<tr><td>Planner</td><td>The model. Given sensor data at one moment, it outputs a future path for the car.</td></tr>
+<tr><td>Path / trajectory</td><td>A list of future positions. NAVSIM planners output 8 points, one every 0.5 s, covering 4 s.</td></tr>
+<tr><td>Human path</td><td>Where the car actually went in the recording, because a human was driving. Also called the logged, expert or ground-truth trajectory. In Waymo data it is the <code>future_states</code> field.</td></tr>
+<tr><td>ADE</td><td>Average Displacement Error: the average distance (m) between the predicted points and the human path. Lower is better.</td></tr>
+<tr><td>FDE</td><td>Final Displacement Error: the distance at the last point only.</td></tr>
+<tr><td>PDMS</td><td>NAVSIM’s score, 0–1. Simulates the planned path and checks crashes, staying on the road, progress and comfort.</td></tr>
+<tr><td>RFS</td><td>Rater Feedback Score, Waymo’s score, 0–10. Human raters scored alternative paths; yours gets the score of the one it matches.</td></tr>
+<tr><td>Open-loop</td><td>The planner makes predictions but never “drives”; nothing it does changes what it sees next.</td></tr>
+<tr><td>Closed-loop</td><td>The planner drives continuously in a simulator; its actions change what it sees next.</td></tr>
+<tr><td>Ego</td><td>Our own car (as opposed to other road users).</td></tr>
+</table>
+
+<h2>2. What a planner sees</h2>
+<p>A planner’s input is <b>images plus a few numbers about our own car</b>. It is <b>not</b> given a map, a list of other road users, or anything about the future.</p>
+<table>
+<tr><th style="width:24%">Input</th><th>What it is</th></tr>
+<tr><td>Cameras</td><td>Up to 8 images around the car. Most of our planners use only the front ones.</td></tr>
+<tr><td>LiDAR</td><td>A 3D laser point cloud. Optional in NAVSIM; Waymo E2E has none; we never use it.</td></tr>
+<tr><td>Ego status</td><td>Our car’s speed, acceleration and recent positions (last 1.5 s in NAVSIM v1).</td></tr>
+<tr><td>Driving command</td><td>Left, straight or right: where the route goes next, like a sat-nav instruction.</td></tr>
+</table>
+
+<h3>Other cars and pedestrians: in the pixels, not in the input</h3>
+<p>Other road users appear in the camera images, but only as unlabelled pixels. The model must work out for itself that a blob is a person and where it is: that is object detection, and it is the model’s job. The input contains <b>no</b> positions, speeds or tracks of other road users.</p>
+<p>NAVSIM <i>does</i> record every object’s position, size and motion, but uses them only in two places, never as test input:</p>
+<table>
+<tr><th style="width:24%">Where object data is used</th><th>How</th></tr>
+<tr><td>Training (answer key)</td><td>TransFuser/LTF are also trained to detect vehicles and draw a top-down map; recorded objects check their guesses. <b>[code]</b> the detection target keeps only objects named <code>"vehicle"</code>.</td></tr>
+<tr><td>Scoring (examiner)</td><td>After the planner answers, recorded objects replay their real motion and NAVSIM checks for crashes and near-misses.</td></tr>
+<tr><td>Testing (planner input)</td><td>Not used.</td></tr>
+</table>
+
+<h3>What the images cannot give the model</h3>
+<ul>
+<li><b>Anything out of view:</b> TransFuser and LTF use only the 3 front cameras.</li>
+<li><b>Hidden things:</b> a pedestrian behind a parked van.</li>
+<li><b>Motion of others:</b> <b>[code]</b> TransFuser’s sensor config loads cameras for the current frame only, so from one snapshot it cannot tell if someone is standing or about to step out. (NAVSIM allows planners to request past frames; FPD-Drive and CLOVER not yet checked.)</li>
+<li><b>Hard conditions:</b> small distant objects, night, glare, rain.</li>
+</ul>
+
+<table>
+<tr><th style="width:24%">Planner</th><th>Inputs</th></tr>
+<tr><td>TransFuser (normal)</td><td>3 front cameras stitched + LiDAR + speed, acceleration, command</td></tr>
+<tr><td>TF-zero</td><td>Same, LiDAR input replaced by zeros (our wrapper)</td></tr>
+<tr><td>LTF</td><td>3 front cameras + speed, acceleration, command; trained without LiDAR</td></tr>
+<tr><td>FPD-Drive</td><td>Current cameras + ego state + command</td></tr>
+<tr><td>CLOVER</td><td>4 cameras + ego state</td></tr>
+<tr><td>Constant-velocity baseline</td><td>Only our car’s speed and recent motion; no images</td></tr>
+</table>
+
+<h2>3. How NAVSIM tests a planner</h2>
+<h3>A deck of cards</h3>
+<p>navtest is like a deck of about 12,000 cards <b>[recalled: approximate count]</b>. Each card is <b>one recorded moment</b>: the camera images at that instant, our car’s speed and recent motion, the driving command, plus a hidden answer key (map, other road users’ positions, the human path).</p>
+<ol>
+<li>Draw a card. The planner sees the images and makes <b>one</b> 4-second plan.</li>
+<li>NAVSIM <b>simulates</b> that plan: a virtual car follows it with realistic steering and acceleration limits, on a top-down map.</li>
+<li>Everyone else <b>replays their recording</b>. They do not react to our virtual car (“non-reactive”): if it cuts someone off, they don’t brake.</li>
+<li>Check what happened in those 4 s, and give the card a score.</li>
+<li><b>Reset.</b> The next card is a different moment and starts from the real recording, never from where our virtual car ended up. PDMS is the average over all cards.</li>
+</ol>
+<div class="key">Nothing carries over between cards, there is no replanning inside the 4 s, and the order of cards doesn’t matter. Waymo works the same way: 479 independent runs, one scored moment each.</div>
+
+<h3>What gets checked</h3>
+<table>
+<tr><th>Check</th><th>Type</th><th>Meaning</th></tr>
+<tr><td>No at-fault collision</td><td>Multiplier (fail → 0)</td><td>Did the plan hit something, in a way that is our fault?</td></tr>
+<tr><td>Drivable area</td><td>Multiplier (fail → 0)</td><td>Did it leave the road?</td></tr>
+<tr><td>Progress</td><td>Weight 5</td><td>Did it make headway along the route?</td></tr>
+<tr><td>Time to collision</td><td>Weight 5</td><td>Did it get dangerously close to something?</td></tr>
+<tr><td>Comfort</td><td>Weight 2</td><td>Were acceleration and jerk reasonable?</td></tr>
+</table>
+<p>PDMS = no-collision × drivable-area × weighted average of the rest. <span class="src">[code] weights in <code>pdm_scorer.py</code>: progress 5, TTC 5, comfort 2, driving direction 0.</span></p>
+
+<h3>“But pedestrians are unpredictable. How is this fair?”</h3>
+<p>The planner only sees up to time t, while the replay uses what others really did afterwards, so a sudden, unforeseeable dart can cost a planner points. NAVSIM limits this in three ways:</p>
+<ul>
+<li><b>The human faced the same problem.</b> Scoring the human’s own path gives a score near the top of the scale <b>[recalled: mid-90s out of 100 in the NAVSIM paper]</b>. So most moments are passable using only what was visible at time t.</li>
+<li><b>Only at-fault collisions count:</b> being rear-ended or hit while stopped is not penalised.</li>
+<li><b>Short horizon:</b> over 4 s most traffic is fairly predictable.</li>
+</ul>
+<p>A real car replans about 10 times per second. NAVSIM cannot, because replanning needs new images from where the virtual car is, and those don’t exist. So it scores the whole 4 s plan as a stand-in for <b>“was the decision at this moment sensible?”</b></p>
+
+<h2>4. Three ways to test: open-loop, NAVSIM, closed-loop</h2>
+<p><b>One situation:</b> driving at 10 m/s, a car is stopped at a red light 30 m ahead. The human slowed and stopped. The planner proposes “keep going at 10 m/s”.</p>
+<table>
+<tr><th style="width:16%"></th><th>Open-loop (ADE)</th><th>NAVSIM</th><th>Closed-loop (CARLA, Bench2Drive)</th></tr>
+<tr><td>Images seen</td><td>Real</td><td><b>Real</b> (from open-loop)</td><td>Rendered, game-like</td></tr>
+<tr><td>What runs</td><td>Nothing: compare with the human path</td><td><b>One 4 s simulation on a map</b> (from closed-loop)</td><td>Drive continuously; replan about every 0.1 s</td></tr>
+<tr><td>Result here</td><td>“6 m off on average”</td><td>Plan hits the stopped car → <b>0</b></td><td>Crash, after many decisions on rendered images</td></tr>
+<tr><td>Reacts / recovers?</td><td>No</td><td>No</td><td>Yes</td></tr>
+<tr><td>Main weakness</td><td>Can’t tell a harmless miss from a crash</td><td>No replanning, others don’t react</td><td>Fake images; may test “handles graphics”, not “drives”</td></tr>
+</table>
+<div class="key"><b>Why NAVSIM is the middle ground.</b> Closed-loop needs new images every time the car goes somewhere the human didn’t, so they must be rendered. NAVSIM avoids that: it asks for one plan at a moment that was recorded (so real images exist), then simulates the plan on the map, where positions are just numbers and no images are needed. Real eyes, one decision, a short check of where it leads.</div>
+
+<h2>5. What NAVSIM checks, and what it misses</h2>
+<p>In one sentence: <b>did the planner understand the scene well enough to choose a reasonable next move?</b> It is a test of judgement at one moment, not of driving over time.</p>
+<table>
+<tr><th>Mistake</th><th>Caught by</th></tr>
+<tr><td>Doesn’t slow for a stopped car or queue</td><td>At-fault collision</td></tr>
+<tr><td>Drives into a parked car or curb</td><td>Collision / drivable area</td></tr>
+<tr><td>Steers off the road</td><td>Drivable area</td></tr>
+<tr><td>Freezes when the road is clear</td><td>Progress</td></tr>
+<tr><td>Tailgates or passes a cyclist too close</td><td>Time to collision</td></tr>
+<tr><td>Swerves or brakes violently</td><td>Comfort</td></tr>
+</table>
+
+<h3>Case study: a traffic light 4 s ahead turning yellow</h3>
+<table>
+<tr><th style="width:42%">Question</th><th>Answer in NAVSIM v1.1</th></tr>
+<tr><td>Is the light in the planner’s input?</td><td>Only as pixels.</td></tr>
+<tr><td>Is the model taught about traffic lights?</td><td><b>[code]</b> No. TransFuser’s top-down map has road, walkways, centerlines, static objects, vehicles, pedestrians; no traffic lights. Only indirect learning by imitating humans (section 6).</td></tr>
+<tr><td>Is yellow recorded?</td><td><b>[code]</b> No: each light is stored as red / not red (<code>traffic_lights: List[Tuple[str, bool]]</code>).</td></tr>
+<tr><td>Is running a red light penalised?</td><td><b>[code]</b> No. Red lights are loaded as zones, but the collision and time-to-collision checks explicitly skip them (<code>if red_light_token in token: continue</code>).</td></tr>
+</table>
+<p class="small">NAVSIM v2’s extended score reportedly adds traffic-light compliance <b>[recalled, not verified]</b>. On Waymo, human raters would rate running a light badly: another way the two tests differ.</p>
+
+<h2>6. Training vs testing</h2>
+<p>These are two different stages, and they reward different things.</p>
+<table>
+<tr><th style="width:18%"></th><th>Training</th><th>Testing (PDMS)</th></tr>
+<tr><td>What’s compared</td><td>Prediction vs the <b>human path</b></td><td>Plan → simulated → collision, road, progress, comfort</td></tr>
+<tr><td>Source</td><td><b>[code]</b> <code>F.l1_loss(predictions["trajectory"], targets["trajectory"])</code>, target = <code>scene.get_future_trajectory(...)</code></td><td><code>pdm_scorer.py</code></td></tr>
+<tr><td>Traffic lights</td><td>Learned only indirectly, if at all</td><td>Not checked</td></tr>
+</table>
+<p><b>“Indirectly” means:</b> during training the model sees many moments where the image shows a red light and the human stopped, and is nudged each time toward predicting “stop”. Nobody tells it what a traffic light is. It may learn “red blob → slow down”, or it may rely on easier cues like “the car ahead is slowing”. Training rewards copying humans, testing rewards not crashing, and <b>neither explicitly checks obeying the light</b>.</p>
+
+<h2>7. ADE vs PDMS: why more data doesn’t fix ADE</h2>
+<p>Neither metric “understands” anything; the planner must understand the scene to do well on either. The difference is <b>which mistakes each metric notices</b>: ADE compares the plan with one thing (the human path); PDMS compares it with the scene (map and other road users).</p>
+<h3>Worked ADE example (4 steps)</h3>
+<table>
+<tr><th>Time</th><th>Planner predicts</th><th>Human was</th><th>Distance</th></tr>
+<tr><td>0.5 s</td><td>5 m ahead</td><td>5 m ahead</td><td>0 m</td></tr>
+<tr><td>1.0 s</td><td>10 m</td><td>9 m</td><td>1 m</td></tr>
+<tr><td>1.5 s</td><td>15 m</td><td>13 m</td><td>2 m</td></tr>
+<tr><td>2.0 s</td><td>20 m</td><td>17 m</td><td>3 m</td></tr>
+</table>
+<p>ADE = (0+1+2+3)/4 = <b>1.5 m</b>; FDE = <b>3 m</b>. Whether a stopped car was ahead (a crash) or the human was merely cautious, ADE says 1.5 m either way.</p>
+<h3>ADE’s problem is bias, not noise</h3>
+<p>Averaging more samples removes random error, not error that points the same way every time.</p>
+<ul>
+<li><b>A blind model can look good.</b> On nuScenes, a model with no images, only our car’s own speed and motion, reached competitive ADE <b>[recalled]</b>, because most driving is “keep doing what you’re doing”. NAVSIM includes such a blind model (<code>EgoStatusMLP</code>), which scores far below TransFuser on PDMS <b>[recalled: about 65 vs 84]</b>.</li>
+<li><b>All errors weigh the same.</b> Plan A is 2 m off by drifting in an empty lane (harmless). Plan B is 2 m off by not braking behind a stopped car (a crash). Same ADE, every time; PDMS gives A a high score and B a zero.</li>
+<li><b>But they are related:</b> plans close to the human’s are usually safe, so ADE and PDMS move together on average and differ mainly in rare, critical moments, the ones that matter for safety.</li>
+</ul>
+<div class="key">We can test this with our own data: on navtest we will have both ADE and PDMS from the same predictions. Do the planners rank the same way? Does the baseline look good on ADE but poor on PDMS? (Optional extra, if time allows.)</div>
+
+<h2>8. What WOD-E2E tests</h2>
+<p>In one sentence: <b>in rare, difficult driving situations, does the planner choose a path that human judges would rate as good?</b></p>
+<ul>
+<li><b>Hard situations on purpose:</b> built from long-tail moments (e.g. construction zones, unusual road users) rather than ordinary cruising.</li>
+<li><b>“Good” is decided by people:</b> in hard cases there is often more than one acceptable move, so raters drew up to 3 possible paths and scored each 0–10. <b>[code]</b> <code>preference_trajectories</code>, valid for one frame per run.</li>
+<li><b>Matching:</b> <b>[code]</b> <code>rater_feedback_utils.py</code> checks your 5 s path at <b>3 s and 5 s</b>. Around each rated path is a “close enough” corridor, wider forwards than sideways and wider at higher speed. Inside a corridor you get that path’s score; outside all of them the score decays, down to a floor of 4.</li>
+<li><b>No simulation and no crash check.</b> Safety is covered by the raters’ judgement.</li>
+<li><b>Snapshot test,</b> like NAVSIM: one prediction per run, no replanning.</li>
+</ul>
+<p><b>How models are trained on WOD-E2E:</b> also imitation. From 8 cameras, the past 4 s and the intent, predict the logged next 5 s at 4 Hz. <span class="small">Many top entries in Waymo’s 2025 challenge reportedly used large vision-language models [recalled, not verified].</span></p>
+<table>
+<tr><th style="width:22%"></th><th>NAVSIM (PDMS)</th><th>WOD-E2E (RFS)</th></tr>
+<tr><td>Situations</td><td>Mostly ordinary driving (nuPlan cities)</td><td>Rare, difficult moments</td></tr>
+<tr><td>Who decides “good”</td><td>Automatic rules</td><td>Human raters</td></tr>
+<tr><td>Horizon</td><td>4 s</td><td>5 s, checked at 3 s and 5 s</td></tr>
+<tr><td>Scale</td><td>0–1</td><td>0–10 (floor 4 off-corridor)</td></tr>
+<tr><td>Needs map / other road users?</td><td>Yes</td><td>No</td></tr>
+</table>
+
+<h3>WOD-E2E data facts we rely on [code]</h3>
+<ul>
+<li>Positions: +x forward, +y left, origin at the middle of the <b>rear axle</b>, the same as NAVSIM, so no shift is needed.</li>
+<li><code>past_states</code>: 4 s at 4 Hz; <code>future_states</code>: 5 s at 4 Hz; <code>intent</code>: UNKNOWN / GO_STRAIGHT / GO_LEFT / GO_RIGHT.</li>
+<li>8 cameras: FRONT, FRONT_LEFT, FRONT_RIGHT, SIDE_LEFT, SIDE_RIGHT, REAR_LEFT, REAR, REAR_RIGHT.</li>
+<li>Each frame carries only images, calibration, our car’s past and future, intent and rater paths; <b>no map, no other road users</b>.</li>
+</ul>
+
+<h2>9. Our project: what we compare and why it is valid</h2>
+<p>We <b>do not</b> change or re-run the NAVSIM benchmark on Waymo. We couldn’t: PDMS needs a map and other road users’ positions, which WOD-E2E doesn’t provide. Instead each dataset is judged by its own rules:</p>
+<table>
+<tr><th style="width:22%"></th><th>NAVSIM navtest (home)</th><th>WOD-E2E validation (away)</th></tr>
+<tr><td>What we change</td><td>Nothing</td><td>Only the input format, so the planners can read it</td></tr>
+<tr><td>Official score</td><td>PDMS</td><td>RFS</td></tr>
+<tr><td>Shared score</td><td>ADE/FDE vs human path</td><td>ADE/FDE vs human path</td></tr>
+</table>
+<p><b>The pipeline:</b> NAVSIM-trained weights (unchanged) → converted Waymo inputs → predictions → ADE/FDE and RFS → compared with the same planners on NAVSIM.</p>
+<p><b>Converting the inputs:</b> match Waymo’s cameras to NAVSIM’s slots by mounting direction; resize images to 1920×1080; take 4 history points 0.5 s apart; turn the intent into NAVSIM’s one-hot command. For RFS, our 4 s predictions are resampled to 4 Hz and extended to 5 s at constant speed and turn rate (a logged limitation).</p>
+<h3>Comparisons that make sense</h3>
+<ol>
+<li><b>Planners against each other on the same dataset</b> (e.g. all planners on Waymo with RFS).</li>
+<li><b>The same planner across datasets with ADE/FDE</b>, the one score computed identically on both: the Waymo ÷ NAVSIM ratio.</li>
+<li><b>Rankings:</b> does the best planner on NAVSIM stay best on Waymo?</li>
+</ol>
+<div class="box"><p><b>Does not make sense:</b> “0.84 PDMS on NAVSIM but 6.5 RFS on Waymo, so it dropped.” Different tests, different scales. The report must say so. Also, ADE is the weakest score, so the ADE ratio is supporting evidence; lean on rankings and RFS for the main story.</p></div>
+
+<h2>10. The gap, and is this a good project?</h2>
+<p><b>The gap:</b> every benchmark grades its own homework. Planners train and test on the same dataset’s cities, cameras and situation mix, so leaderboard gains might mean “better at driving” or just “better at NAVSIM”. Benchmarks are silos with different sensors, formats and metrics, so nobody routinely checks transfer.</p>
+<p><b>What we do:</b> we <b>measure and diagnose</b> generalisation; we do not improve it (no training).</p>
+<table>
+<tr><th>Possible cause of a drop</th><th>How we isolate it</th></tr>
+<tr><td>Missing LiDAR</td><td>TF-zero vs normal TransFuser on NAVSIM</td></tr>
+<tr><td>Dataset change (cameras, cities)</td><td>TF-zero / LTF on NAVSIM vs on Waymo</td></tr>
+<tr><td>Harder situations</td><td>Scores broken down by Waymo scenario type</td></tr>
+<tr><td>Is learning helping at all?</td><td>Constant-velocity baseline on both</td></tr>
+</table>
+<p class="key">Report framing: “End-to-end planners are evaluated only on the benchmark they were trained for. We test whether NAVSIM-trained planners transfer, unchanged, to Waymo’s WOD-E2E, and separate the effects of missing LiDAR, dataset shift and scenario difficulty.” Novelty is unverified: do a literature check before calling it novel.</p>
+<h3>Strengths</h3>
+<ul>
+<li>A real open question; measurement studies are a respected research genre.</li>
+<li>Interesting whichever way it turns out: transfers, collapses, or rankings flip.</li>
+<li>A proper design: control (baseline), ablation (LiDAR), breakdown (scenarios).</li>
+<li>Feasible: inference only. Approved by the GSI, with scope changes following their advice.</li>
+</ul>
+<h3>Weaknesses to own</h3>
+<ul>
+<li>No new method; the value is in design and analysis.</li>
+<li>Causes are mixed: camera geometry and city are not separated.</li>
+<li>The shared metric (ADE) is weak.</li>
+<li>Small sample (≤ 479 runs), one target dataset.</li>
+</ul>
+<p><b>What makes it good:</b> one sharp headline backed by a table, a failure gallery showing where and why planners break, an honest limitations section, and future work that follows from the findings.</p>
+
+<h2>11. Why we download Waymo data this way</h2>
+<ul>
+<li>94 validation files of about 2.65 GB each, roughly <b>250 GB</b> in total.</li>
+<li><b>Only one frame per driving run is scored</b> (the one with rater paths), so each file is downloaded, its scored frames are kept, and it is deleted. Peak disk use is about 3 GB; what’s kept is 1–2 GB.</li>
+<li>Less raw Waymo data lying around also means less risk of breaking the licence.</li>
+<li>Downloading is the slow part, so start with about 20 files for a first result, then let the rest continue.</li>
+<li><b>Cautions:</b> “about 100 runs from 20 files” assumes the 479 runs are spread evenly (unchecked; the tool reports real counts). The first files may not be representative, so partial results are labelled “subset (N runs)”.</li>
+</ul>
+
+<h2>12. Limitations to put in the report</h2>
+<ul>
+<li>Both benchmarks are snapshot tests: no replanning, no reactive agents, no recovery.</li>
+<li>NAVSIM v1 PDMS does not check traffic lights, and stores lights only as red / not red. <b>[code]</b></li>
+<li>PDMS and RFS are different tests and cannot be compared directly.</li>
+<li>ADE rewards copying the human and can flatter blind models.</li>
+<li>Camera differences (field of view, mounting, resolution) are a confound; we resize but cannot fully match them.</li>
+<li>RFS needs 5 s; our planners give 4 s, extended at constant speed and turn rate.</li>
+<li>No LiDAR on Waymo, handled by TF-zero and LTF.</li>
+<li>One target dataset, at most 479 runs; one seed; no fine-tuning.</li>
+</ul>
+<p class="src">Sources checked in code: navsim tag v1.1 (<code>transfuser_config.py</code>, <code>transfuser_features.py</code>, <code>transfuser_loss.py</code>, <code>pdm_scorer.py</code>, <code>pdm_observation.py</code>, <code>dataclasses.py</code>); waymo-open-dataset @ 99a4cb3 (<code>end_to_end_driving_data.proto</code>, <code>rater_feedback_utils.py</code>, the E2E tutorial). Items marked [recalled] should be verified against the papers before quoting.</p>
+</body></html>
