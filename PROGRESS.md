@@ -72,3 +72,4 @@
   Lateral end error mean: const_vel +0.11, ltf +0.98, fpd_base +0.50 m. By intent fpd_base ADE4: L 2.912 (23), R 5.408 (29), S 4.982 (427).
   Input check: current pose fed to planners is exactly (0,0,0) for all 479 frames (as in NAVSIM) -> not a pose-conversion bug.
   Remaining caveat: WOD camera aspect/FOV differs from nuPlan; all camera planners see the same resized images.
+- FPD pro E1 WOD (479): ADE 1/2/3/4 s 0.514/1.402/2.668/4.226, FDE4 9.897, RFS 5.731; distance ratio median 0.65 (plan 12.4 m vs human 17.4 m). Job 290998 COMPLETED. CLOVER 291120 started on GPU, 467 params loaded, 0 missing.
