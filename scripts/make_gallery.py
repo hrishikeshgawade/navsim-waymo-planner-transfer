@@ -109,24 +109,100 @@ def draw(frame_dir: Path, fname, reason, pf, preds, out: Path, k: int):
     fig.tight_layout(); fig.savefig(out / f"case{k}_{fname}.png", bbox_inches="tight"); plt.close(fig)
 
 
+def _end(xy):
+    xy = np.asarray(xy, float)[:, :2]
+    d = xy[-1] - xy[-2] if len(xy) > 1 else xy[-1]
+    return float(np.linalg.norm(xy[-1])), float(xy[-1, 1]), float(np.degrees(np.arctan2(d[1], d[0])))
+
+
+def diagnose(dist_ratio, plan_y, hum_y, ade4):
+    """Rule-based label from numbers only (thresholds fixed here, not tuned per case)."""
+    tags = []
+    if dist_ratio < 0.75:
+        tags.append(f"too short ({dist_ratio:.2f}x human distance)")
+    elif dist_ratio > 1.25:
+        tags.append(f"too long ({dist_ratio:.2f}x human distance)")
+    if abs(hum_y) > 3:
+        if np.sign(plan_y) != np.sign(hum_y) and abs(plan_y) > 1:
+            tags.append("turns the wrong way")
+        elif abs(plan_y) < 0.5 * abs(hum_y):
+            tags.append(f"under-turns ({plan_y:+.1f} m vs human {hum_y:+.1f} m sideways)")
+        elif abs(plan_y) > 1.5 * abs(hum_y):
+            tags.append(f"over-turns ({plan_y:+.1f} m vs human {hum_y:+.1f} m sideways)")
+    elif abs(plan_y) > 3:
+        tags.append(f"turns ({plan_y:+.1f} m) where the human goes straight")
+    if not tags:
+        tags.append("close to the human" if ade4 < 1.5 else "right length and direction, but off the human path")
+    return "; ".join(tags)
+
+
+def analyse(m, fname, pf, preds, nav_max):
+    """Numbers behind one gallery case: scene, human, raters, each planner + a rule-based diagnosis."""
+    spd = float(np.linalg.norm(m["past_vel"][-1]))
+    hum = np.asarray(m["future_pos"], float)[1::2][:8]
+    hd, hy, hh = _end(hum)
+    sc = np.asarray(m["pref_scores"], float)
+    L = [f"- Ego speed {spd:.1f} m/s ({spd * 3.6:.0f} km/h)" + (f"; fastest navtest scene in our E0 subset: {nav_max:.1f} m/s" if nav_max else "") + ".",
+         f"- Human, 4 s: {hd:.1f} m travelled, ends {hy:+.1f} m sideways (+ = left), heading change {hh:+.0f} deg.",
+         f"- Rater trajectories: {len(sc)}, scores " + ", ".join(f"{v:g}" for v in sc) + ".", "",
+         "| planner | 4 s distance (m) | x human | implied avg speed (m/s) | sideways end (m) | ADE@4s | RFS | diagnosis |",
+         "|---|---|---|---|---|---|---|---|"]
+    rows = pf[pf.frame_name == fname].set_index("planner")
+    for p in [q for q in ORDER if q in rows.index] + sorted(set(rows.index) - set(ORDER)):
+        if (p, fname) not in preds:
+            continue
+        d, y, _ = _end(preds[(p, fname)])
+        ratio = d / max(hd, 1e-3)
+        L.append(f"| {LABEL.get(p, p)} | {d:.1f} | {ratio:.2f} | {d / 4:.1f} | {y:+.1f} | {rows.loc[p, 'ade_4s']:.2f} | "
+                 f"{rows.loc[p, 'rfs']:.2f} | {diagnose(ratio, y, hy, rows.loc[p, 'ade_4s'])} |")
+    return L
+
+
+def highspeed_check(dirs, preds, planners, thr=15.0):
+    sp = {f: float(np.linalg.norm(load_meta(d)["past_vel"][-1])) for f, d in dirs.items()}
+    fast = sorted(f for f, v in sp.items() if v > thr)
+    L = [f"## High-speed check: 4 s plan distance on the {len(fast)} frames above {thr:g} m/s", "",
+         "| planner | median (m) | max (m) | max implied speed (m/s) |", "|---|---|---|---|"]
+    if not fast:
+        return L[:2] + ["No frames above the threshold.", ""]
+    hum = [np.linalg.norm(np.asarray(load_meta(dirs[f])["future_pos"], float)[1::2][:8][-1]) for f in fast]
+    L.append(f"| human (logged) | {np.median(hum):.1f} | {np.max(hum):.1f} | {np.max(hum) / 4:.1f} |")
+    for p in planners:
+        d = [np.linalg.norm(preds[(p, f)][-1, :2]) for f in fast if (p, f) in preds]
+        if d:
+            L.append(f"| {LABEL.get(p, p)} | {np.median(d):.1f} | {np.max(d):.1f} | {np.max(d) / 4:.1f} |")
+    return L + [""]
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--data", required=True)
     ap.add_argument("--runs", nargs="+", required=True)
     ap.add_argument("--out", default="results/figures/gallery")
+    ap.add_argument("--navtest-ade", default="results/e0/ade_per_token.csv", help="for the navtest max speed (optional)")
     a = ap.parse_args()
     out = Path(a.out); out.mkdir(parents=True, exist_ok=True)
     pf, preds = load_runs(a.runs)
     dirs = {str(load_meta(d)["frame_name"]): d for d in Path(a.data).iterdir() if (d / "meta.npz").exists()}
     picks = select(pf)
+    nav_max = None
+    if Path(a.navtest_ade).exists():
+        na = pd.read_csv(a.navtest_ade)
+        if "speed_mps" in na:
+            nav_max = float(na.drop_duplicates("token")["speed_mps"].max())
     L = ["# E2 failure gallery (WOD-E2E val)", "", "Sources: " + ", ".join(f"`{r}/per_frame.csv`" for r in a.runs) +
          ". Frames chosen by the fixed rules in scripts/make_gallery.py (first unused frame per rule).", ""]
     for k, (f, reason) in enumerate(picks, 1):
         draw(dirs[f], f, reason, pf, preds, out, k)
         r = pf[pf.frame_name == f].set_index("planner")
-        L += [f"## Case {k}: `{f}` ({r['intent'].iloc[0]})", "", reason, "",
-              r[["ade_4s", "fde_4s", "rfs"]].round(3).to_markdown(), ""]
+        L += [f"## Case {k}: `{f}` ({r['intent'].iloc[0]})", "", f"Selection rule: {reason}.", ""]
+        L += analyse(load_meta(dirs[f]), f, pf, preds, nav_max) + [""]
         print(f"case {k}: {f}  [{reason}]")
+    planners = [q for q in ORDER if q in set(pf.planner)] + sorted(set(pf.planner) - set(ORDER))
+    L += highspeed_check(dirs, preds, planners)
+    L += ["Diagnosis rules (fixed): too short/long = 4 s distance < 0.75x / > 1.25x the human's; when the human ends > 3 m",
+          "sideways, under-turns = plan's sideways end < half the human's, over-turns > 1.5x, wrong way = opposite side by > 1 m;",
+          "when the human ends within 3 m sideways, a plan ending > 3 m sideways 'turns where the human goes straight'."]
     (out / "gallery.md").write_text("\n".join(L) + "\n")
     print("wrote", out)
 
