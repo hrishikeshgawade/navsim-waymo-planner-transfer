@@ -65,3 +65,4 @@
 - command_check.md: idx0 n=145 mean end y +10.1 m, 90.3% >2 m left -> GO_LEFT; idx1 n=658 mean +0.3 -> STRAIGHT;
   idx2 n=41 mean -4.6, 56.1% >2 m right -> GO_RIGHT. Matches NAVSIM_CMD_INDEX (0 L, 1 S, 2 R) -> no E1 rerun. idx3 absent.
 - FPD job 290998 running on GPU (gl1021). CLOVER 291120 pending AssocGrpGRES (account GPU limit), est. start 16:53.
+- Failure gallery: scripts/make_gallery.py (5 cases by fixed rules from per_frame.csv; front camera + top-down with human, rater trajectories, all planners). Output results/figures/gallery/ (gitignored, WOD images). Tested on synthetic frames only.
