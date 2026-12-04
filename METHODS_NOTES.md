@@ -87,3 +87,20 @@ Source: `src/waymo_open_dataset/protos/end_to_end_driving_data.proto`, `metrics/
   scenario token (release behaviour); WOD frame_name is the token. Repeat runs: max diff 4e-6.
 - Speed here: ~7.7 s/frame on CPU (base). E0 uses the release's own run_inference.py with SCENE_FILTER_PATH = our
   navtest_cam filter, evaluation.device override and our metric cache (config validation passes with these overrides).
+
+## CLOVER integration (2026-12-04)
+- Code: CLOVER @ 6aba8b7b, unchanged. Weights: release `ckpt`, stage2.ckpt (sha256 eb9469d4…). Backbone: DINOv2 ViT-S/14 reg4 (same file as FPD-Drive).
+- Config: agent/clover.yaml (DrivoRAgent) + the exact overrides of CLOVER's scripts/eval_multi_expert_navtest.sh. That script
+  uses `agent=clover`, not the stage2 agent class; DrivoRAgent.initialize() loads only `agent._drivor_model.*`
+  (467 of the 934 tensors in stage2.ckpt; the other 467 are the EMA teacher copy), as the official evaluation does.
+- Inputs: features["image"] (F0, B0, L0, R0, frame 3) + features["ego_status"]. cam_K / world_2_cam built but unused
+  (placeholder geometry: output change 0.0). No LiDAR tensors, lidar_pc: []. Deterministic (repeat diff 0.0; no proposal noise).
+- Precision: FP32 (official eval: Lightning precision 32), on CPU and GPU.
+- Compatibility shim (wrapper, not a patch): timm 1.0.31 rejects "timm/<name>" model ids, so patch_timm() strips the
+  prefix before timm.create_model (FPD-Drive's copy of the same encoder does removeprefix('timm/') itself).
+- E0: CLOVER's run_pdm_score_multi_gpu.py via scripts/clover_launch.py (applies the shim, then runs the script unchanged),
+  navtest_cam filter, our v1.1 metric cache, worker=sequential (ray not installed). CLOVER's navsim/evaluate/pdm_score.py,
+  pdm_scorer.py and default_scoring_parameters.yaml are byte-identical to NAVSIM v1.1; pdm_score reads only MetricCache
+  fields that exist in v1.1 caches.
+- Local test (random weights saved in the release key layout): all 467 weights identical after load, 0 missing/unexpected;
+  batch vs single max diff 5e-7; ~5.6 s/frame on the dev CPU.

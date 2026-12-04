@@ -59,6 +59,11 @@ def build_planner(name: str, ckpt_root: Path):
         from src.planners.fpd_drive import FPDDrivePlanner
         up = Path(os.environ.get("UPSTREAM_ROOT", Path.home() / "rob535/upstream"))
         return FPDDrivePlanner(name.split("_")[1], up, ckpt_root.parent if ckpt_root.name == "navsim_baselines" else ckpt_root), True
+    if name in ("clover", "clover_stage1"):
+        from src.planners.clover import CloverPlanner
+        up = Path(os.environ.get("UPSTREAM_ROOT", Path.home() / "rob535/upstream"))
+        root = ckpt_root.parent if ckpt_root.name == "navsim_baselines" else ckpt_root
+        return CloverPlanner(up, root, stage="stage1" if name == "clover_stage1" else "stage2"), True
     import torch
     from navsim.agents.transfuser.transfuser_config import TransfuserConfig
     from nuplan.planning.simulation.trajectory.trajectory_sampling import TrajectorySampling

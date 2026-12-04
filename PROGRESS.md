@@ -50,3 +50,12 @@
   (src/planners/navsim_ctrv_agent.py), LTF, TF-zero; then scripts/run_e0_ade.py (ADE/FDE + driving-command index
   check) and scripts/summarize_e0.py. Tested here: all four agents instantiate from the same Hydra configs and give the
   same outputs as the WOD bridge on the synthetic frame; PDM-eval config composes. Not testable here: real navtest.
+
+## 2026-12-04 — E0 PDMS done (Great Lakes job 286155)
+- navtest camera subset: 844 tokens, 14 logs; 0 failed for all 4 agents. Source: results/e0/pdms_*.csv on Great Lakes (summarize_e0.py).
+- PDMS: constant_velocity 0.1842, ctrv 0.4056, ltf 0.9070, tf_zero 0.7556.
+- ADE step crashed (old run_e0_ade.py loaded LiDAR blobs); user patched in place, rerun as job 289038 (ADE + command check only).
+- Sanity check 1 (job 287208): oracle ADE 0.0000; RFS mean 8.248, median 9, 9.8% at floor 4.0 (not yet investigated).
+- Published navtest values for sanity check 2 still need a cited source (not yet checked against the paper).
+- CLOVER wrapper + job ready (src/planners/clover.py, scripts/clover_launch.py, greatlakes/clover.sbatch); tested locally with
+  random weights (see METHODS_NOTES). Not yet run on Great Lakes. navtest ADE for FPD/CLOVER not implemented.
