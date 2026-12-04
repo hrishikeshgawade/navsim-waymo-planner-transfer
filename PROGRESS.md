@@ -74,3 +74,12 @@
   Remaining caveat: WOD camera aspect/FOV differs from nuPlan; all camera planners see the same resized images.
 - FPD pro E1 WOD (479): ADE 1/2/3/4 s 0.514/1.402/2.668/4.226, FDE4 9.897, RFS 5.731; distance ratio median 0.65 (plan 12.4 m vs human 17.4 m). Job 290998 COMPLETED. CLOVER 291120 started on GPU, 467 params loaded, 0 missing.
 - CLOVER 291120 COMPLETED: navtest_cam PDMS 0.9588 (844/844 valid, CLOVER's official eval), 844 trajectories dumped + matched for ADE; WOD E1 0.894 s/frame. RFS by intent: L 6.043, R 5.09, S 5.358. All GPU jobs done.
+- Final tables built on Great Lakes (make_tables, make_transfer_table, make_gallery; zip e99afd5).
+  navtest PDMS: CV-straight 18.4, CTRV 40.6, LTF 90.7, TF-zero 75.6, FPD base 96.6, pro 96.5, CLOVER 95.9.
+  navtest ADE4: 3.194, 2.705, 0.664, 0.893, 1.638, 1.669, 2.564. WOD ADE4: CTRV 2.726, LTF 2.837, TFz 3.199, FPDb 4.909, FPDp 4.226, CLOVER 5.209.
+  WOD RFS: 7.143, 6.010, 4.857, 5.618, 5.731, 5.374.
+- 4 s distance plan/human median (WOD): const_vel 1.00, ltf 1.06, tf_zero 1.20, fpd_base 0.46, fpd_pro 0.65, clover 0.58.
+  (My earlier guess that CLOVER over-plans because of long_trajectory_additional_poses is NOT supported on WOD: it under-plans.)
+- By ego speed (WOD frames: 0-2: 155, 2-8: 183, 8-15: 84, 15-25: 14, >25 m/s: 5). >25 m/s: every learned planner ADE4 21.6-25.4, RFS 4.0;
+  const_vel 2.31 / 7.81. Below 15 m/s LTF has lower ADE4 than const_vel in every bin (1.68 vs 1.77, 2.84 vs 3.11, 3.77 vs 4.21);
+  const_vel has higher RFS than LTF in every bin. Gallery cases 1-2 are 27.1 and 28.8 m/s (human 108 m / 100 m in 4 s).
