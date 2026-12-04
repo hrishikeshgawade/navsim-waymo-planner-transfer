@@ -83,3 +83,4 @@
 - By ego speed (WOD frames: 0-2: 155, 2-8: 183, 8-15: 84, 15-25: 14, >25 m/s: 5). >25 m/s: every learned planner ADE4 21.6-25.4, RFS 4.0;
   const_vel 2.31 / 7.81. Below 15 m/s LTF has lower ADE4 than const_vel in every bin (1.68 vs 1.77, 2.84 vs 3.11, 3.77 vs 4.21);
   const_vel has higher RFS than LTF in every bin. Gallery cases 1-2 are 27.1 and 28.8 m/s (human 108 m / 100 m in 4 s).
+- navtest_cam ego speed (844 scenes): mean 6.81, median 6.81, 75% 9.74, max 15.23 m/s; 0.8% >15, 0% >25. WOD val: 19/479 >15 m/s, 5 >25 m/s (max ~28.8). Subset only, not full navtrain.
