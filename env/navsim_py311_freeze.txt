@@ -1,3 +1,5 @@
+-e file:///home/user/upstream/navsim
+-e file:///home/user/upstream/nuplan-devkit
 affine==3.0.1
 aioboto3==7.0.0
 aiobotocore==3.10.0
@@ -14,8 +16,8 @@ botocore==1.43.117
 casadi==3.8.2
 certifi==2026.11.20
 charset-normalizer==3.5.3
-click==8.5.1
 click-plugins==1.1.1.2
+click==8.5.1
 cligj==0.7.2
 cloudpickle==3.1.3
 contourpy==1.3.3
@@ -45,10 +47,8 @@ matplotlib==3.11.2
 mpmath==1.3.0
 multidict==7.2.1
 narwhals==2.30.0
--e file:///home/user/upstream/navsim
 networkx==3.6.1
 numpy==2.4.6
--e file:///home/user/upstream/nuplan-devkit
 nvidia-cublas-cu12==12.4.5.8
 nvidia-cuda-cupti-cu12==12.4.127
 nvidia-cuda-nvrtc-cu12==12.4.127
@@ -71,6 +71,7 @@ pluggy==1.7.0
 positional-encodings==6.0.3
 propcache==0.5.4
 protobuf==7.36.2
+psutil==7.2.2
 py==1.11.0
 pyarrow==26.0.1
 pygments==2.21.0

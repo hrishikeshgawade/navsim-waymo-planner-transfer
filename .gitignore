@@ -26,3 +26,4 @@ __pycache__/
 wod_inspect.zip
 wod_extract.zip
 rob535_greatlakes.zip
+configs/navsim/train_test_split/scene_filter/navtest_cam.yaml

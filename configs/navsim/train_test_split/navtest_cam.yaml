@@ -1,0 +1,4 @@
+defaults:
+  - scene_filter: navtest_cam
+
+data_split: test

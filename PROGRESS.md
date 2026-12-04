@@ -40,3 +40,7 @@
   N camera parts, no LiDAR) and greatlakes/download_planners.sh (pinned repos, FPD/DINOv2 hash-checked, CLOVER release
   assets hashed locally since no hash is published). CLOVER release files could not be listed from this session (GitHub
   release pages blocked here); the script lists them on Great Lakes.
+- E0 prep: navtest_cam split (navtest restricted to logs with downloaded cameras; generated on GL by
+  scripts/make_navtest_subset.py), greatlakes/e0_cache.sbatch (metric cache, 8 CPU). Hydra composition of
+  metric caching + run_pdm_score with our agent configs verified here on an empty fake dataset (0 scenes, runs clean).
+  Found and fixed: psutil missing from the env (nuplan worker pool needs it).
