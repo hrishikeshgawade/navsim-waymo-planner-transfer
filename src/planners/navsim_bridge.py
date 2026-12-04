@@ -11,7 +11,10 @@ from navsim.common.dataclasses import AgentInput, Camera as NCamera, Cameras, Eg
 from src.interface import NAVSIM_CAMERAS, Planner, PlannerInput, Trajectory
 
 
-def to_agent_input(inp: PlannerInput) -> AgentInput:
+def to_agent_input(inp: PlannerInput, use_cams=None, placeholder_geometry: bool = False) -> AgentInput:
+    """use_cams: NAVSIM camera names the agent's sensor config loads at the current frame (others left empty, as
+    NAVSIM's SceneLoader would). placeholder_geometry: fill intrinsics = I3 and sensor2lidar = identity for agents whose
+    feature builder computes camera geometry but whose model never reads it (DrivoR/FPD-Drive; see METHODS_NOTES)."""
     statuses = [
         EgoStatus(ego_pose=np.asarray(e.pose, np.float64), ego_velocity=np.asarray(e.velocity, np.float32),
                   ego_acceleration=np.asarray(e.acceleration, np.float32),
@@ -21,8 +24,14 @@ def to_agent_input(inp: PlannerInput) -> AgentInput:
     cams = {}
     for name in NAVSIM_CAMERAS:
         c = inp.cameras.get(name)
-        cams[name.lower()] = NCamera(image=None if c is None else c.image,
-                                     intrinsics=None if c is None else c.intrinsics)
+        if c is None or (use_cams is not None and name.lower() not in use_cams):
+            cams[name.lower()] = NCamera()
+            continue
+        if placeholder_geometry:
+            cams[name.lower()] = NCamera(image=c.image, intrinsics=np.eye(3), sensor2lidar_rotation=np.eye(3),
+                                         sensor2lidar_translation=np.zeros(3))
+        else:
+            cams[name.lower()] = NCamera(image=c.image, intrinsics=c.intrinsics)
     cameras = Cameras(**cams)
     # Only the current frame carries images (TransFuser/LTF read cameras[-1] only); earlier frames are empty.
     empty = Cameras(**{n.lower(): NCamera() for n in NAVSIM_CAMERAS})

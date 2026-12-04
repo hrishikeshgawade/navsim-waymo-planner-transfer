@@ -74,3 +74,16 @@ Source: `src/waymo_open_dataset/protos/end_to_end_driving_data.proto`, `metrics/
   (FPD-Drive configs/inference/*_v1.yaml, CLOVER agent/clover.yaml). FPD-Drive checkpoints contain 0 tensors with
   "lidar" in the name (728 tensors each). => camera-only by training, like LTF; only TF-zero loses a sensor on WOD.
   CLOVER `stage1.ckpt` (467 tensors) and `stage2.ckpt` (934 tensors) also contain 0 "lidar" tensors (checked on Great Lakes).
+
+## FPD-Drive wrapper (2026-12-04)
+- `src/planners/fpd_drive.py`: release `FPDDriveModel` + `load_checkpoint` + DrivoR `DrivoRFeatureBuilder`, unchanged.
+  DrivoR fork (fc6e5aa1) goes first on sys.path, so FPD-Drive runs in its own process.
+- Cameras: exactly the config's sensor set at frame 3 (F0, B0, L0, R0); other mapped WOD cameras are left empty, as
+  NAVSIM's SceneLoader would.
+- Camera geometry: the model reads only features["image"] and features["ego_status"]
+  (diffsynth/planning/fpd_planner/model.py, fpd_drive/model.py). cam_K/world_2_cam are built but unused, so the wrapper
+  passes placeholder geometry. Verified: changing the placeholder values changes the output by exactly 0.0.
+- Precision: CPU = FP32 (the release's own CPU path); CUDA = BF16 autocast as released. Proposal noise is seeded per
+  scenario token (release behaviour); WOD frame_name is the token. Repeat runs: max diff 4e-6.
+- Speed here: ~7.7 s/frame on CPU (base). E0 uses the release's own run_inference.py with SCENE_FILTER_PATH = our
+  navtest_cam filter, evaluation.device override and our metric cache (config validation passes with these overrides).

@@ -10,6 +10,7 @@ Writes (numbers only, no images):
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 import time
 from pathlib import Path
@@ -37,6 +38,10 @@ def build_planner(name: str, ckpt_root: Path):
     if name == "const_vel_straight":
         from src.planners.const_vel import StraightConstVelPlanner
         return StraightConstVelPlanner(), False
+    if name in ("fpd_base", "fpd_pro"):
+        from src.planners.fpd_drive import FPDDrivePlanner
+        up = Path(os.environ.get("UPSTREAM_ROOT", Path.home() / "rob535/upstream"))
+        return FPDDrivePlanner(name.split("_")[1], up, ckpt_root.parent if ckpt_root.name == "navsim_baselines" else ckpt_root), True
     import torch
     from navsim.agents.transfuser.transfuser_config import TransfuserConfig
     from nuplan.planning.simulation.trajectory.trajectory_sampling import TrajectorySampling
