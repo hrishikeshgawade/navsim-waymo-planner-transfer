@@ -84,3 +84,7 @@
   const_vel 2.31 / 7.81. Below 15 m/s LTF has lower ADE4 than const_vel in every bin (1.68 vs 1.77, 2.84 vs 3.11, 3.77 vs 4.21);
   const_vel has higher RFS than LTF in every bin. Gallery cases 1-2 are 27.1 and 28.8 m/s (human 108 m / 100 m in 4 s).
 - navtest_cam ego speed (844 scenes): mean 6.81, median 6.81, 75% 9.74, max 15.23 m/s; 0.8% >15, 0% >25. WOD val: 19/479 >15 m/s, 5 >25 m/s (max ~28.8). Subset only, not full navtrain.
+- Gallery analysis (make_gallery 1caf4a3 on Great Lakes): on the 19 WOD frames >15 m/s, longest 4 s plan: LTF 62.4, TF-zero 62.2,
+  FPD base 68.0, pro 68.5, CLOVER 67.0 m (implied 15.5-17.1 m/s) vs human max 108.2, const_vel 115.4; navtest_cam max speed 15.2 m/s.
+  Cases: 1-2 highway 27.1/28.8 m/s (learned 0.50-0.69x distance); 3 start from 0 m/s; 4 GO_LEFT 1.2 m/s; 5 GO_RIGHT 4.6 m/s (all under-turn).
+  Poster brief doc updated with a Failure cases section.
