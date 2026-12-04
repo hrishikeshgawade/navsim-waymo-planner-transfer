@@ -73,4 +73,4 @@ Source: `src/waymo_open_dataset/protos/end_to_end_driving_data.proto`, `metrics/
 - LiDAR: both codebases have an optional DrivoR LiDAR branch, but released configs set `lidar_pc: []`
   (FPD-Drive configs/inference/*_v1.yaml, CLOVER agent/clover.yaml). FPD-Drive checkpoints contain 0 tensors with
   "lidar" in the name (728 tensors each). => camera-only by training, like LTF; only TF-zero loses a sensor on WOD.
-  CLOVER checkpoint check pending.
+  CLOVER `stage1.ckpt` (467 tensors) and `stage2.ckpt` (934 tensors) also contain 0 "lidar" tensors (checked on Great Lakes).
