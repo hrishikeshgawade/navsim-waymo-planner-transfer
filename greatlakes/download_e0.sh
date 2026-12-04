@@ -21,6 +21,7 @@ fi
 if ! step metadata; then
   dl $HF/openscene_metadata_test.tgz meta.tgz
   tar -xzf meta.tgz && rm meta.tgz && rm -rf navsim_logs/test && mv openscene-v1.1/meta_datas navsim_logs/test
+  [ -d navsim_logs/test/test ] && mv navsim_logs/test/test/* navsim_logs/test/ && rmdir navsim_logs/test/test
   rm -rf openscene-v1.1 && touch _done/metadata
 fi
 for ((i=0; i<N; i++)); do
