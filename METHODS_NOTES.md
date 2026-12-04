@@ -63,3 +63,14 @@ Source: `src/waymo_open_dataset/protos/end_to_end_driving_data.proto`, `metrics/
   `const_vel` = our CTRV (constant speed + constant yaw rate) baseline from the brief.
 - Tables: `scripts/make_tables.py`. Seeds averaged per frame before aggregation; 95% percentile bootstrap over frames
   (2000 resamples, seed 0). E2 ablation is paired per frame (LTF − TF-zero).
+
+## FPD-Drive / CLOVER (downloaded on Great Lakes, 2026-12-04)
+- CLOVER GitHub release tag `ckpt` (published 2026-05-15T04:07:25Z). No upstream hashes published; SHA256 computed by us:
+  - `stage1.ckpt` (305,587,672 B): e94b139ec918e7d83ea34518b81f62bd97ecfe56cb1e7dd8db714ee32855f75a
+  - `stage2.ckpt` (420,452,435 B): eb9469d4f615dee15075790d98c4a57883dc0799f4163a8800d19dd79e076b0a
+  - We report `stage2` (final CLOVER after closed-loop refinement); `stage1` = intermediate multi-expert model.
+- FPD-Drive `base_v1.pt`, `pro_v1.pt` and DINOv2 `model.safetensors` re-verified on Great Lakes against the same hashes.
+- LiDAR: both codebases have an optional DrivoR LiDAR branch, but released configs set `lidar_pc: []`
+  (FPD-Drive configs/inference/*_v1.yaml, CLOVER agent/clover.yaml). FPD-Drive checkpoints contain 0 tensors with
+  "lidar" in the name (728 tensors each). => camera-only by training, like LTF; only TF-zero loses a sensor on WOD.
+  CLOVER checkpoint check pending.
