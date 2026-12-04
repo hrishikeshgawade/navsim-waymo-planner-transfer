@@ -61,3 +61,7 @@
   random weights (see METHODS_NOTES). Not yet run on Great Lakes. navtest ADE for FPD/CLOVER: scripts/e0_ade_from_traj.py (added to fpd.sbatch and clover.sbatch).
 - FPD job 288258 FAILED: CUDA OOM at batch 8 on a 16 GB V100 (ViT attention, 11.2 GiB). Batch default now 2 in fpd/clover sbatch. e0_ade 289038 FAILED: ran the unpatched run_e0_ade.py (sed did not apply); fixed file now on Great Lakes via zip 7fcd453.
 - make_tables.py takes several per_frame.csv (adds fpd_base/fpd_pro/clover); new scripts/make_transfer_table.py -> tables/e2_transfer.md (navtest vs WOD, ranks, LiDAR ablation in both domains). Tested on synthetic data only.
+- E0 ADE job 290984 COMPLETED (844 tokens each). navtest ADE@4s: const_vel 3.194, ctrv 2.705, ltf 0.664, tf_zero 0.893.
+- command_check.md: idx0 n=145 mean end y +10.1 m, 90.3% >2 m left -> GO_LEFT; idx1 n=658 mean +0.3 -> STRAIGHT;
+  idx2 n=41 mean -4.6, 56.1% >2 m right -> GO_RIGHT. Matches NAVSIM_CMD_INDEX (0 L, 1 S, 2 R) -> no E1 rerun. idx3 absent.
+- FPD job 290998 running on GPU (gl1021). CLOVER 291120 pending AssocGrpGRES (account GPU limit), est. start 16:53.
