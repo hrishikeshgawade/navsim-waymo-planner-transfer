@@ -2,8 +2,8 @@
 #SBATCH --job-name=wod_e1
 #SBATCH --account=rob535_navarch565_f26_class
 #SBATCH --partition=standard
-#SBATCH --cpus-per-task=4
-#SBATCH --mem=16G
+#SBATCH --cpus-per-task=2
+#SBATCH --mem=8G
 #SBATCH --time=01:30:00
 #SBATCH --output=%x_%j.log
 # Runs planners on whatever has been extracted so far (CPU is enough), then builds tables + figures.
