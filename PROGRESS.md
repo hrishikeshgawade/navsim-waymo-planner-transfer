@@ -58,4 +58,4 @@
 - Sanity check 1 (job 287208): oracle ADE 0.0000; RFS mean 8.248, median 9, 9.8% at floor 4.0 (not yet investigated).
 - Published navtest values for sanity check 2 still need a cited source (not yet checked against the paper).
 - CLOVER wrapper + job ready (src/planners/clover.py, scripts/clover_launch.py, greatlakes/clover.sbatch); tested locally with
-  random weights (see METHODS_NOTES). Not yet run on Great Lakes. navtest ADE for FPD/CLOVER not implemented.
+  random weights (see METHODS_NOTES). Not yet run on Great Lakes. navtest ADE for FPD/CLOVER: scripts/e0_ade_from_traj.py (added to fpd.sbatch and clover.sbatch).

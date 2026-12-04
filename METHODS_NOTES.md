@@ -104,3 +104,7 @@ Source: `src/waymo_open_dataset/protos/end_to_end_driving_data.proto`, `metrics/
   fields that exist in v1.1 caches.
 - Local test (random weights saved in the release key layout): all 467 weights identical after load, 0 missing/unexpected;
   batch vs single max diff 5e-7; ~5.6 s/frame on the dev CPU.
+- navtest ADE/FDE for FPD-Drive and CLOVER: computed from the exact trajectories each official evaluation scored (no
+  re-inference): FPD-Drive's own trajectories.pkl; CLOVER via CLOVER_DUMP_TRAJ in clover_launch.py (read-only wrap of
+  predict_step_drivor, return value unchanged). scripts/e0_ade_from_traj.py: same GT (scene.get_future_trajectory(8),
+  NAVSIM v1.1, no sensors loaded) and same metric code as run_e0_ade.py; reports matched/missing token counts.

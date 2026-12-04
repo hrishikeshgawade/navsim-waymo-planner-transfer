@@ -33,6 +33,8 @@ for V in $VARIANTS; do
     R=$(ls -td $NAVSIM_EXP_ROOT/fpd/evaluations/fpd_drive_${V}_v1_* | head -1)
     mkdir -p results/e0 && cp $R/*.csv results/e0/pdms_fpd_$V.csv && cp $R/summary.json results/e0/fpd_${V}_summary.json
     cp $R/trajectories.pkl results/e0/fpd_${V}_trajectories.pkl
+    python scripts/e0_ade_from_traj.py --pred fpd_$V=results/e0/fpd_${V}_trajectories.pkl --out results/e0
+    python scripts/summarize_e0.py results/e0
   fi
   if [[ " $STEPS " == *" e1 "* ]]; then
     echo "=== E1 FPD-Drive $V (WOD-E2E val)"

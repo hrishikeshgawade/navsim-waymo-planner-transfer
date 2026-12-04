@@ -9,6 +9,7 @@
 # CLOVER stage2 (release ckpt), FP32 as in the official eval.
 # E0 = CLOVER's own run_pdm_score_multi_gpu.py, unchanged, with the overrides of its scripts/eval_multi_expert_navtest.sh,
 #      on our navtest camera subset + our metric cache (CLOVER's pdm_score/pdm_scorer are identical to NAVSIM v1.1).
+# E0 ADE/FDE = the same trajectories, captured by clover_launch.py, vs the logged future (scripts/e0_ade_from_traj.py).
 # E1 = our wrapper (src/planners/clover.py) on the extracted WOD frames.
 # CPU (default): sbatch greatlakes/clover.sbatch          (~6 s/frame measured on a dev CPU: ~2-3 h for both steps)
 # GPU:           sbatch -p gpu --gres=gpu:1 greatlakes/clover.sbatch
@@ -28,6 +29,7 @@ if [[ " $STEPS " == *" e0 "* ]]; then
   echo "=== E0 CLOVER (navtest camera subset, official CLOVER evaluation)"
   python scripts/make_navtest_subset.py --data $OPENSCENE_DATA_ROOT
   PYTHONPATH=$CL:$CL/nuplan-devkit:$PWD NAVSIM_DEVKIT_ROOT=$CL SUBSCORE_PATH=$NAVSIM_EXP_ROOT/clover \
+  CLOVER_DUMP_TRAJ=$PWD/results/e0/clover_trajectories.pkl \
     python scripts/clover_launch.py $CL/navsim/planning/script/run_pdm_score_multi_gpu.py \
     "hydra.searchpath=[file://$CL/navsim/planning/script/config/common,file://$PWD/configs/navsim]" \
     train_test_split=navtest_cam experiment_name=clover_navtest_cam \
@@ -42,6 +44,8 @@ if [[ " $STEPS " == *" e0 "* ]]; then
     +trainer.params.devices=1 trainer.params.accelerator=$ACC worker=sequential
   mkdir -p results/e0
   cp "$(ls -t $NAVSIM_EXP_ROOT/ke/clover_navtest_cam/*/*.csv | head -1)" results/e0/pdms_clover.csv
+  echo "=== E0 CLOVER navtest ADE/FDE (from the trajectories the official evaluation scored)"
+  python scripts/e0_ade_from_traj.py --pred clover=results/e0/clover_trajectories.pkl --out results/e0
   python scripts/summarize_e0.py results/e0
 fi
 if [[ " $STEPS " == *" e1 "* ]]; then

@@ -6,7 +6,7 @@ from pathlib import Path
 import pandas as pd
 
 d = Path(sys.argv[1] if len(sys.argv) > 1 else "results/e0")
-L = ["# E0: navtest (camera subset), NAVSIM v1.1 PDMS + ADE/FDE", "", "Sources: pdms_*.csv, ade_per_token.csv in this folder.", ""]
+L = ["# E0: navtest (camera subset), NAVSIM v1.1 PDMS + ADE/FDE", "", "Sources: pdms_*.csv, ade_per_token*.csv in this folder.", ""]
 rows = []
 for f in sorted(d.glob("pdms_*.csv")):
     df = pd.read_csv(f)
@@ -18,10 +18,10 @@ for f in sorted(d.glob("pdms_*.csv")):
                  **{c: v[c].mean() for c in sub}})
 if rows:
     L += ["## PDMS (mean over valid tokens)", "", pd.DataFrame(rows).round(4).to_markdown(index=False), ""]
-a = d / "ade_per_token.csv"
-if a.exists():
-    df = pd.read_csv(a)
-    L += ["## ADE/FDE vs human (m)", "", f"tokens: {df['token'].nunique()}", "",
+ades = [pd.read_csv(f) for f in sorted(d.glob("ade_per_token*.csv"))]
+if ades:
+    df = pd.concat(ades, ignore_index=True)
+    L += ["## ADE/FDE vs human (m)", "", "tokens per planner: " + ", ".join(f"{k} {v}" for k, v in df.groupby("planner")["token"].nunique().items()), "",
           df.groupby("planner")[["ade_1s", "ade_2s", "ade_3s", "ade_4s", "fde_4s"]].mean().round(3).to_markdown(), ""]
 (d / "e0_summary.md").write_text("\n".join(L) + "\n")
 print("\n".join(L))
