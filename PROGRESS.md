@@ -68,3 +68,7 @@
 - Failure gallery: scripts/make_gallery.py (5 cases by fixed rules from per_frame.csv; front camera + top-down with human, rater trajectories, all planners). Output results/figures/gallery/ (gitignored, WOD images). Tested on synthetic frames only.
 - FPD job 290998: E0 navtest_cam PDMS (FPD's own summary.json, 844 scenes): base 0.9660, pro 0.9653 (published full navtest: 94.88 / 95.57).
   E1 WOD fpd_base (479): ADE 1/2/3/4 s 0.586/1.638/3.131/4.909, FDE4 11.307, RFS 5.618. pro E1 running.
+- FPD base on WOD under-speeds: 4 s plan/human distance median 0.46 (plan 9.5 m vs human 17.4 m mean); const_vel 1.00, ltf 1.06.
+  Lateral end error mean: const_vel +0.11, ltf +0.98, fpd_base +0.50 m. By intent fpd_base ADE4: L 2.912 (23), R 5.408 (29), S 4.982 (427).
+  Input check: current pose fed to planners is exactly (0,0,0) for all 479 frames (as in NAVSIM) -> not a pose-conversion bug.
+  Remaining caveat: WOD camera aspect/FOV differs from nuPlan; all camera planners see the same resized images.
