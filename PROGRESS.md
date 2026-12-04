@@ -44,3 +44,9 @@
   scripts/make_navtest_subset.py), greatlakes/e0_cache.sbatch (metric cache, 8 CPU). Hydra composition of
   metric caching + run_pdm_score with our agent configs verified here on an empty fake dataset (0 scenes, runs clean).
   Found and fixed: psutil missing from the env (nuplan worker pool needs it).
+- E0 cache job 281627 running on GL (~1,450 navtest scenes in 14 logs with cameras). Earlier attempts: missing
+  scene_filter dir (empty dirs not zipped) and nested navsim_logs/test/test (metadata tgz layout); both fixed.
+- E0 scoring: greatlakes/e0_score.sbatch = official run_pdm_score.py for NAVSIM CV agent, our CTRV agent
+  (src/planners/navsim_ctrv_agent.py), LTF, TF-zero; then scripts/run_e0_ade.py (ADE/FDE + driving-command index
+  check) and scripts/summarize_e0.py. Tested here: all four agents instantiate from the same Hydra configs and give the
+  same outputs as the WOD bridge on the synthetic frame; PDM-eval config composes. Not testable here: real navtest.
