@@ -43,3 +43,15 @@ class ConstVelPlanner(Planner):
             dh = wrap(cur.pose[2] - inp.ego_history[-2].pose[2])
             yaw_rate = float(dh / self.history_dt)
         return Trajectory(ctrv_rollout(speed, yaw_rate))
+
+
+class StraightConstVelPlanner(Planner):
+    """NAVSIM's own ConstantVelocityAgent (navsim/agents/constant_velocity_agent.py, v1.1), reimplemented 1:1:
+    drive straight ahead (x forward) at the current speed, heading 0. Kept as a separate row so our numbers line up
+    with the constant-velocity row NAVSIM publishes."""
+    name = "const_vel_straight"
+
+    def plan(self, inp: PlannerInput) -> Trajectory:
+        speed = float(np.linalg.norm(inp.current.velocity))
+        t = np.arange(1, NUM_POSES + 1) * DT
+        return Trajectory(np.stack([t * speed, np.zeros_like(t), np.zeros_like(t)], -1))

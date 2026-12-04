@@ -8,6 +8,7 @@
 #SBATCH --output=%x_%j.log
 # Usage: sbatch greatlakes/extract.sbatch 0/2   (and 1/2 in a second job). Resumable: just resubmit.
 set -euo pipefail
+export PYTHONUNBUFFERED=1
 SHARD=${1:-0/1}
 . $HOME/rob535/venv/bin/activate
 export PATH=$HOME/google-cloud-sdk/bin:$PATH

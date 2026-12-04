@@ -55,3 +55,11 @@ Source: `src/waymo_open_dataset/protos/end_to_end_driving_data.proto`, `metrics/
 - FPD-Drive `base_v1.pt`: 110d173f55ac20a9e274ce344e39a7a1b7fa1b1a2fe15d0531698e0ceed03761 (matches upstream SHA256SUMS)
 - FPD-Drive `pro_v1.pt`: dfbcb3d447da98bcd501bbce00251d33d58c9c689d96e95370e5db0275b90fd1 (matches upstream SHA256SUMS)
 - DINOv2 ViT-S/14 reg4 `model.safetensors`: dca70548ecd7b03ffba6172c4db403014511b5ee6073f9fca72ba9e6e602a25d
+
+## Seeds and baselines (2026-12-04)
+- NAVSIM publishes 3 seeds per model. Hugging Face SHA256 (LFS oid) for all six, which also confirms our seed-0 files:
+  ltf seed0 d08e97ba…, seed1 4802deb7…, seed2 47c82b97…; transfuser seed0 cfe7e241…, seed1 cea40f12…, seed2 ac39bc3c….
+- `const_vel_straight` = NAVSIM v1.1 ConstantVelocityAgent rule (straight at |v|), reimplemented 1:1 for WOD input.
+  `const_vel` = our CTRV (constant speed + constant yaw rate) baseline from the brief.
+- Tables: `scripts/make_tables.py`. Seeds averaged per frame before aggregation; 95% percentile bootstrap over frames
+  (2000 resamples, seed 0). E2 ablation is paired per frame (LTF − TF-zero).

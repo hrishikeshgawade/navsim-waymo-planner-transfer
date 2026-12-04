@@ -25,19 +25,27 @@ from src.interface import Trajectory, predictions_to_frame  # noqa: E402
 from src.metrics.ade_fde import ade_fde  # noqa: E402
 from src.metrics.rfs_wrapper import rfs_batch  # noqa: E402
 
-CKPT = {"ltf": ("ltf/ltf_seed_0.ckpt", True), "tf_zero": ("transfuser/transfuser_seed_0.ckpt", False)}
+# name -> (checkpoint, latent). Seed 0 has no suffix; ltf_s1 / tf_zero_s2 etc. use seed_1 / seed_2 checkpoints.
+CKPT = {"ltf": ("ltf/ltf_seed_{s}.ckpt", True), "tf_zero": ("transfuser/transfuser_seed_{s}.ckpt", False)}
+
 
 
 def build_planner(name: str, ckpt_root: Path):
     if name == "const_vel":
         from src.planners.const_vel import ConstVelPlanner
         return ConstVelPlanner(), False
+    if name == "const_vel_straight":
+        from src.planners.const_vel import StraightConstVelPlanner
+        return StraightConstVelPlanner(), False
     import torch
     from navsim.agents.transfuser.transfuser_config import TransfuserConfig
     from nuplan.planning.simulation.trajectory.trajectory_sampling import TrajectorySampling
     from src.planners.navsim_bridge import NavsimAgentPlanner
     from src.planners.navsim_tf import TransfuserNoLidarAgent
-    rel, latent = CKPT[name]
+    import re
+    m = re.fullmatch(r"(ltf|tf_zero)(?:_s(\d+))?", name)
+    rel, latent = CKPT[m.group(1)]
+    rel = rel.format(s=m.group(2) or 0)
     cfg = TransfuserConfig(trajectory_sampling=TrajectorySampling(time_horizon=4, interval_length=0.5), latent=latent)
     agent = TransfuserNoLidarAgent(config=cfg, lr=1e-4, checkpoint_path=str(ckpt_root / rel))
     agent.initialize()
