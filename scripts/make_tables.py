@@ -50,6 +50,7 @@ def main():
     tdir, fdir = Path(a.out) / "tables", Path(a.out) / "figures"
     tdir.mkdir(parents=True, exist_ok=True); fdir.mkdir(parents=True, exist_ok=True)
     raw = pd.read_csv(a.csv)
+    raw = raw[raw["planner"] != "oracle_log"]  # sanity check only, reported separately (sanity_checks.md)
     raw["model"] = raw["planner"].map(base)
     mets = [m for m in METRICS if m in raw]
     seeds = raw.groupby("model")["planner"].nunique().to_dict()

@@ -31,7 +31,24 @@ CKPT = {"ltf": ("ltf/ltf_seed_{s}.ckpt", True), "tf_zero": ("transfuser/transfus
 
 
 
+class OracleLogPlanner:
+    """Sanity check only: returns the logged human future (WOD 4 Hz -> 0.5 s), heading from motion. Expected: ADE 0 and
+    RFS near the best rater score. Never a reported planner."""
+    name = "oracle_log"
+
+    def plan_batch(self, inps):
+        out = []
+        for inp in inps:
+            xy = np.asarray(inp.meta["future_pos"])[1::2][:8]
+            d = np.diff(np.vstack([[0.0, 0.0], xy]), axis=0)
+            h = np.unwrap(np.arctan2(d[:, 1], d[:, 0]))
+            out.append(Trajectory(np.column_stack([xy, h])))
+        return out
+
+
 def build_planner(name: str, ckpt_root: Path):
+    if name == "oracle_log":
+        return OracleLogPlanner(), False
     if name == "const_vel":
         from src.planners.const_vel import ConstVelPlanner
         return ConstVelPlanner(), False
