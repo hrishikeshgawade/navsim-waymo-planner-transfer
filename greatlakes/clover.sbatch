@@ -13,13 +13,13 @@
 # E1 = our wrapper (src/planners/clover.py) on the extracted WOD frames.
 # CPU (default): sbatch greatlakes/clover.sbatch          (~6 s/frame measured on a dev CPU: ~2-3 h for both steps)
 # GPU:           sbatch -p gpu --gres=gpu:1 greatlakes/clover.sbatch
-# Options: STEPS="e0 e1"   BS=8 (inference batch; does not change outputs)
+# Options: STEPS="e0 e1"   BS=2 (inference batch; does not change outputs)
 set -euo pipefail
 . $HOME/rob535/venv/bin/activate
 export PYTHONUNBUFFERED=1 OMP_NUM_THREADS=${SLURM_CPUS_PER_TASK:-8} HYDRA_FULL_ERROR=1
 cd $SLURM_SUBMIT_DIR
 source greatlakes/navsim_env.sh
-STEPS=${STEPS:-e0 e1}; BS=${BS:-8}
+STEPS=${STEPS:-e0 e1}; BS=${BS:-2}  # 8 risks OOM on a 16 GB V100 (same ViT as FPD-Drive)
 U=$HOME/rob535/upstream; C=$HOME/rob535/checkpoints; CL=$U/CLOVER
 ACC=cpu; command -v nvidia-smi >/dev/null && nvidia-smi -L >/dev/null 2>&1 && ACC=gpu
 echo "accelerator: $ACC  steps: $STEPS"; sha256sum $C/clover/stage2.ckpt
@@ -50,6 +50,6 @@ if [[ " $STEPS " == *" e0 "* ]]; then
 fi
 if [[ " $STEPS " == *" e1 "* ]]; then
   echo "=== E1 CLOVER (WOD-E2E val)"
-  UPSTREAM_ROOT=$U python scripts/run_e1.py --data $WORK/extracted --ckpt-root $C --planners clover --out results/e1_clover
+  UPSTREAM_ROOT=$U python scripts/run_e1.py --data $WORK/extracted --ckpt-root $C --planners clover --batch $BS --out results/e1_clover
 fi
 echo "Send back: results/e0/pdms_clover.csv, results/e0/e0_summary.md, results/e1_clover/ (numbers only)."

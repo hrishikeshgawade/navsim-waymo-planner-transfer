@@ -59,3 +59,4 @@
 - Published navtest values for sanity check 2 still need a cited source (not yet checked against the paper).
 - CLOVER wrapper + job ready (src/planners/clover.py, scripts/clover_launch.py, greatlakes/clover.sbatch); tested locally with
   random weights (see METHODS_NOTES). Not yet run on Great Lakes. navtest ADE for FPD/CLOVER: scripts/e0_ade_from_traj.py (added to fpd.sbatch and clover.sbatch).
+- FPD job 288258 FAILED: CUDA OOM at batch 8 on a 16 GB V100 (ViT attention, 11.2 GiB). Batch default now 2 in fpd/clover sbatch. e0_ade 289038 FAILED: ran the unpatched run_e0_ade.py (sed did not apply); fixed file now on Great Lakes via zip 7fcd453.
