@@ -32,3 +32,11 @@
 - Not yet: any real data. NAVSIM navtest data download needs a decision (asked user). FPD-Drive / CLOVER wrappers not started.
 - `scripts/run_e1.py`: one command, extracted WOD folder -> predictions parquet + ADE/FDE + RFS + per-intent table, for const_vel/LTF/TF-zero.
   Tested end to end on the 1 synthetic frame only (those numbers mean nothing). LTF/TF-zero ~0.25 s/frame on CPU -> ~2 min for 479 frames.
+
+## 2026-12-04
+- Great Lakes: setup OK (after a sympy reinstall); extraction jobs 273245/273246 running (~1.75 min/file), E1 job 273247 queued.
+- Added: straight-line baseline, seeds 1-2 support, make_tables.py (tables + figures, bootstrap CIs), greatlakes/extra.sh.
+- User decision: E0, FPD-Drive and CLOVER run on Great Lakes. Added greatlakes/download_e0.sh (navtest metadata, maps,
+  N camera parts, no LiDAR) and greatlakes/download_planners.sh (pinned repos, FPD/DINOv2 hash-checked, CLOVER release
+  assets hashed locally since no hash is published). CLOVER release files could not be listed from this session (GitHub
+  release pages blocked here); the script lists them on Great Lakes.
