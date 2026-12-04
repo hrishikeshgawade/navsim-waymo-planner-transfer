@@ -15,8 +15,10 @@ cd $SLURM_SUBMIT_DIR
 source greatlakes/navsim_env.sh
 export CKPT_ROOT=$HOME/rob535/checkpoints
 AGENTS=${AGENTS:-constant_velocity_agent,ctrv_agent,ltf_agent,tf_zero_agent}
+SKIP_PDMS=${SKIP_PDMS:-0}   # 1 = only ADE/FDE + summary (PDMS csvs already in results/e0)
 mkdir -p results/e0
 for A in ${AGENTS//,/ }; do
+  [ "$SKIP_PDMS" = 1 ] && break
   echo "=== PDMS: $A"
   python $NAVSIM_DEVKIT_ROOT/navsim/planning/script/run_pdm_score.py \
     "hydra.searchpath=[pkg://navsim.planning.script.config.common,file://$PWD/configs/navsim]" \

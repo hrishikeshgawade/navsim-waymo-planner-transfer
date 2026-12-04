@@ -45,8 +45,9 @@ def main():
     data = Path(os.environ["OPENSCENE_DATA_ROOT"])
     sf = instantiate(OmegaConf.load(ROOT / "configs/navsim/train_test_split/scene_filter/navtest_cam.yaml"))
     agents = {n: load_agent(n) for n in a.agents.split(",")}
-    loader = SceneLoader(data / "navsim_logs/test", data / "sensor_blobs/test", sf,
-                         SensorConfig.build_all_sensors(include=[3]))
+    sc = SensorConfig.build_all_sensors(include=[3])
+    sc.lidar_pc = False  # LiDAR blobs are not downloaded (camera-only subset); no agent here reads LiDAR from disk
+    loader = SceneLoader(data / "navsim_logs/test", data / "sensor_blobs/test", sf, sc)
     tokens = loader.tokens[: a.limit]
     print(f"{len(tokens)} navtest tokens with cameras", flush=True)
     rows, t0 = [], time.time()
