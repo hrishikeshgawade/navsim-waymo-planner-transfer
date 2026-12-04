@@ -1,8 +1,8 @@
 """per_frame.csv (from run_e1.py) -> final tables + figures. Every number comes from that CSV.
 
-    python scripts/make_tables.py --csv results/e1/per_frame.csv --out results
+    python scripts/make_tables.py --csv results/e1/per_frame.csv results/e1_fpd_*/per_frame.csv results/e1_clover/per_frame.csv --out results
 
-Planner names: const_vel, const_vel_straight, ltf, tf_zero; extra seeds as ltf_s1, tf_zero_s2, ...
+Planner names: const_vel, const_vel_straight, ltf, tf_zero, fpd_base, fpd_pro, clover; extra seeds as ltf_s1, tf_zero_s2, ...
 (seed 0 has no suffix). Seeds of one model are averaged per frame first, then aggregated.
 CIs: 95% percentile bootstrap over frames (2000 resamples, fixed seed 0).
 """
@@ -15,11 +15,12 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-ORDER = ["const_vel_straight", "const_vel", "ltf", "tf_zero", "fpd_drive", "clover"]
+ORDER = ["const_vel_straight", "const_vel", "ltf", "tf_zero", "fpd_base", "fpd_pro", "clover"]
 LABEL = {"const_vel_straight": "Const. vel. (straight)", "const_vel": "Const. vel. + yaw rate",
-         "ltf": "LTF", "tf_zero": "TF-zero", "fpd_drive": "FPD-Drive", "clover": "CLOVER"}
+         "ltf": "LTF", "tf_zero": "TF-zero", "fpd_base": "FPD-Drive base", "fpd_pro": "FPD-Drive pro",
+         "clover": "CLOVER"}
 COLOR = {"const_vel_straight": "#257de0", "const_vel": "#f47230", "ltf": "#00b894", "tf_zero": "#f2a600",
-         "fpd_drive": "#ee7fac", "clover": "#008a17"}  # validated categorical slots, fixed per planner
+         "fpd_base": "#ee7fac", "fpd_pro": "#6a4ce2", "clover": "#008a17"}  # validated categorical slots, fixed per planner
 METRICS = ["ade_1s", "ade_2s", "ade_3s", "ade_4s", "fde_4s", "rfs"]
 RNG = np.random.default_rng(0)
 
@@ -44,12 +45,14 @@ def fmt(m, lo, hi):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--csv", required=True)
+    ap.add_argument("--csv", required=True, nargs="+", help="one or more per_frame.csv (e1, e1_fpd_*, e1_clover)")
     ap.add_argument("--out", default="results")
     a = ap.parse_args()
     tdir, fdir = Path(a.out) / "tables", Path(a.out) / "figures"
     tdir.mkdir(parents=True, exist_ok=True); fdir.mkdir(parents=True, exist_ok=True)
-    raw = pd.read_csv(a.csv)
+    parts = [pd.read_csv(c) for c in a.csv]
+    raw = pd.concat(parts, ignore_index=True).drop_duplicates(["planner", "frame_name"], keep="first")
+    a.csv = ", ".join(a.csv)
     raw = raw[raw["planner"] != "oracle_log"]  # sanity check only, reported separately (sanity_checks.md)
     raw["model"] = raw["planner"].map(base)
     mets = [m for m in METRICS if m in raw]
