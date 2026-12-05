@@ -88,3 +88,9 @@
   FPD base 68.0, pro 68.5, CLOVER 67.0 m (implied 15.5-17.1 m/s) vs human max 108.2, const_vel 115.4; navtest_cam max speed 15.2 m/s.
   Cases: 1-2 highway 27.1/28.8 m/s (learned 0.50-0.69x distance); 3 start from 0 m/s; 4 GO_LEFT 1.2 m/s; 5 GO_RIGHT 4.6 m/s (all under-turn).
   Poster brief doc updated with a Failure cases section.
+- explain_gap.py (0b8e81c) on Great Lakes, all 479 WOD frames, threshold = navtest max 15.2 m/s (18 WOD frames above; 19 above 15.0):
+  slope planned-vs-ego speed in/above range: LTF 0.79/0.00, TF-zero 0.77/-0.08 (hard cap ~15.5 m/s); FPD base 0.46/0.53, pro 0.60/0.45,
+  CLOVER 0.47/0.53 (short at all speeds, plan/human 0.39-0.63 in range). RFS gap to const_vel in range: LTF -1.08 [-1.34,-0.84],
+  TF-zero -2.30, FPD base -1.48, pro -1.36, CLOVER -1.73 (all CIs exclude 0); fast frames give 3-8% of each overall gap.
+  Endpoint error 85-100% along-track. Turn fraction (58 frames, human >3 m sideways): CV 0.48, LTF 0.23, FPD pro 0.11, TF-zero 0.10
+  (34% wrong way), CLOVER 0.04, FPD base 0.03. Brief: new section "Why it does not transfer".
