@@ -45,19 +45,28 @@ def main():
     data = Path(os.environ["OPENSCENE_DATA_ROOT"])
     sf = instantiate(OmegaConf.load(ROOT / "configs/navsim/train_test_split/scene_filter/navtest_cam.yaml"))
     loader = SceneLoader(data / "navsim_logs/test", data / "sensor_blobs/test", sf, SensorConfig.build_no_sensors())
-    gt = {}
+    gt, spd = {}, {}
     for tok in loader.tokens:
-        gt[tok] = np.asarray(loader.get_scene_from_token(tok).get_future_trajectory(8).poses)
+        sc = loader.get_scene_from_token(tok)
+        gt[tok] = np.asarray(sc.get_future_trajectory(8).poses)
+        spd[tok] = float(np.linalg.norm(sc.frames[sc.scene_metadata.num_history_frames - 1].ego_status.ego_velocity))
     print(f"{len(gt)} navtest_cam tokens")
     for spec in a.pred:
         name, path = spec.split("=", 1)
         pred = load_poses(Path(path))
         common = [t for t in gt if t in pred]
         print(f"{name}: {len(pred)} predictions, {len(common)} matched, {len(gt) - len(common)} navtest_cam tokens missing")
-        rows = [{"token": t, "planner": name, **ade_fde(pred[t], gt[t])} for t in common]
+        # plan_dist / gt_dist: 4 s endpoint distance, same definition as the WOD distance ratio (explain_gap.py)
+        rows = [{"token": t, "planner": name, "speed_mps": spd[t], **ade_fde(pred[t], gt[t]),
+                 "plan_dist": float(np.linalg.norm(pred[t][-1, :2])), "gt_dist": float(np.linalg.norm(gt[t][-1, :2]))}
+                for t in common]
         df = pd.DataFrame(rows)
+        df["ratio"] = df.plan_dist / df.gt_dist.clip(lower=1.0)
         df.to_csv(out / f"ade_per_token_{name}.csv", index=False)
         print(df[["ade_1s", "ade_2s", "ade_3s", "ade_4s", "fde_4s"]].mean().round(3).to_string())
+        slope = np.polyfit(df.speed_mps, df.plan_dist / 4.0, 1)[0]
+        print(f"navtest plan/human 4 s distance: median {df.ratio.median():.2f}; "
+              f"slope planned speed on ego speed {slope:.2f}; max planned speed {df.plan_dist.max() / 4:.1f} m/s")
 
 
 if __name__ == "__main__":
