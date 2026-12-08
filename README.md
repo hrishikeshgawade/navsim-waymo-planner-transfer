@@ -1,39 +1,56 @@
-# Zero-Shot Transfer of Driving Planners from NAVSIM to Waymo
+# Do Driving Planners Transfer from NAVSIM to Waymo?
 
-Do the planners that score highest on NAVSIM also produce the best trajectories on Waymo? In our evaluation, the three NAVSIM leaders ranked third through fifth on Waymo. A baseline that simply held the vehicle's speed and yaw rate ranked first.
+A driving planner predicts where a vehicle should go over the next few seconds. We tested whether planners that ranked highly on NAVSIM could make good four-second plans on Waymo driving scenes using the same trained weights.
 
-University of Michigan · ROB 535 Self-Driving Cars · Fall 2026 · Team 11. This fork preserves the [team repository](https://github.com/infinity-void6/rob535-transfer) and its commit history.
+**The ranking changed.** A baseline that kept the vehicle's current speed and turning rate ranked **6th of 7 on NAVSIM** and **1st of 6 on Waymo**. FPD-Drive Base, the best planner on our NAVSIM subset, ranked fourth on Waymo.
 
-## Experiment
+University of Michigan · ROB 535 Self-Driving Cars · Team 11 · Fall 2026  
+Vikraman · Tzu-Chieh Tai · Hrishikesh Gawade · David
 
-We evaluated five learned planner configurations with their released weights. We matched Waymo cameras to NAVSIM views by direction, converted vehicle motion and driving commands to the planner input format, and predicted four seconds of motion at 2 Hz.
+[View the team poster (PDF)](docs/ROB535_Team11_Poster.pdf) · [Read the full results](docs/poster_brief.md) · [Original team repository](https://github.com/infinity-void6/rob535-transfer)
 
-| Evaluation | Sample | What was measured |
-| --- | --- | --- |
-| NAVSIM v1.1 navtest | 844 scenes from 14 logs with camera data | PDM Score (PDMS, 0–100) and displacement from the logged human trajectory |
-| Waymo Open Dataset, end-to-end driving validation | 479 rated frames from 93 files | Rater Feedback Score (RFS, 0–10) and displacement error at 1–4 seconds |
+## How we tested transfer
 
-Each benchmark ranks planners using its own scoring rule. Average displacement error (ADE) provides a common measure in meters across the two datasets.
+We tested three planner families across five configurations: TransFuser with two LiDAR settings, FPD-Drive Base and Pro, and CLOVER. A hand-written constant-speed, constant-yaw-rate planner provided the baseline.
 
-## Results
+1. **Establish the NAVSIM ranking.** We evaluated 844 scenes from 14 navtest logs using NAVSIM's PDM Score (PDMS, 0–100).
+2. **Run the same weights on Waymo.** We matched cameras by viewing direction and converted vehicle speed, acceleration, and driving commands to the input format each planner expected. Each planner predicted eight poses over four seconds for each of the 479 rated validation frames.
+3. **Compare the plans.** Waymo's Rater Feedback Score (RFS, 0–10) compares a plan with trajectories scored by human raters. On both datasets we also measured average displacement error (ADE), the average distance in meters between predicted and logged human positions. This gives a common measure across datasets with different ranking rules.
 
-Rows are ordered by Waymo RFS. Lower ADE and higher PDMS and RFS are better.
+## Which planners transferred best?
 
-| Planner | NAVSIM PDMS | NAVSIM 4 s ADE (m) | Waymo 4 s ADE (m) | Waymo RFS |
-| --- | ---: | ---: | ---: | ---: |
-| Constant speed + yaw rate | 40.6 | 2.705 | **2.726** | **7.143** |
-| Camera-only TransFuser (LTF) | 90.7 | **0.664** | 2.837 | 6.010 |
-| FPD-Drive Pro | 96.5 | 1.669 | 4.226 | 5.731 |
-| FPD-Drive Base | **96.6** | 1.638 | 4.909 | 5.618 |
-| CLOVER | 95.9 | 2.564 | 5.209 | 5.374 |
-| TransFuser with LiDAR input zeroed (TF-zero) | 75.6 | 0.893 | 3.199 | 4.857 |
-| Straight-line constant velocity | 18.4 | 3.194 | — | — |
+![Waymo rater feedback scores for six planners. The constant-speed baseline leads at 7.14, followed by camera-only TransFuser at 6.01.](docs/figures/e1_rfs.png)
 
-The straight-line baseline ran on NAVSIM only. The [public project brief](docs/poster_brief.md) includes uncertainty estimates from 2,000 bootstrap resamples.
+Mean Waymo RFS across 479 rated frames. Error bars show 95% bootstrap confidence intervals. The baseline's interval sits above those of all five learned configurations.
 
-- **LiDAR dependence.** On Waymo, camera-only TransFuser scored 1.15 RFS points above the TransFuser checkpoint trained with LiDAR and evaluated with empty LiDAR input (paired 95% CI, 0.96–1.37).
-- **High-speed failures.** On the five Waymo frames above 25 m/s, learned planners averaged 21.6–25.4 m of displacement error over four seconds. The constant-speed, constant-yaw-rate baseline averaged 2.31 m.
-- **The gap persisted at familiar speeds.** On the 461 Waymo frames within the evaluated NAVSIM speed range, every learned planner scored below the baseline on RFS. Camera geometry, scene mix, and scoring differences remain possible explanations. This experiment did not isolate their individual effects.
+| Planner | NAVSIM rank → Waymo rank | NAVSIM PDMS ↑ | Waymo RFS ↑ | 4 s ADE in meters, NAVSIM → Waymo ↓ |
+| --- | :---: | ---: | ---: | :---: |
+| Constant speed + yaw rate | **6 → 1** | 40.6 | **7.14** | 2.71 → 2.73 |
+| Camera-only TransFuser (LTF) | 4 → 2 | 90.7 | 6.01 | 0.66 → 2.84 |
+| FPD-Drive Pro | 2 → 3 | 96.5 | 5.73 | 1.67 → 4.23 |
+| FPD-Drive Base | **1 → 4** | **96.6** | 5.62 | 1.64 → 4.91 |
+| CLOVER | 3 → 5 | 95.9 | 5.37 | 2.56 → 5.21 |
+| TransFuser with LiDAR input zeroed (TF-zero) | 5 → 6 | 75.6 | 4.86 | 0.89 → 3.20 |
+
+NAVSIM also included a straight-line constant-velocity baseline. It ranked seventh (18.4 PDMS) and was evaluated only on NAVSIM.
+
+## Where the planners struggled
+
+**Distance.** On Waymo, FPD-Drive Base planned a median of **46%** of the distance the human drove over four seconds. CLOVER reached **58%** and FPD-Drive Pro **65%**. TransFuser showed a different pattern. Both variants tracked vehicle speed within the evaluated NAVSIM range, then leveled off at a planned speed of about 15.5 m/s.
+
+**Highway speeds.** On the five Waymo frames above 25 m/s, the learned planners averaged **21.6–25.4 m** of error over four seconds. The baseline averaged **2.31 m**. Those extreme cases explain only part of the result. Across the **461 frames** within the NAVSIM subset's speed range, every learned planner still trailed the baseline by **1.1–2.3 RFS points**.
+
+**Missing LiDAR.** Waymo's end-to-end dataset provides camera inputs. On the same Waymo frames, camera-only TransFuser scored **1.15 RFS points higher** than the LiDAR-trained checkpoint evaluated with empty LiDAR input (paired 95% CI, 0.96–1.37).
+
+### A left turn at 1.2 m/s
+
+![Top-down plot from the team poster. The logged human path bends left, while the five learned trajectories remain closer to straight ahead.](docs/figures/poster-left-turn.jpg)
+
+The driver turned **47°** and finished **7.6 m left** of the starting heading. The two TransFuser variants moved 3.7–4.3 m left. FPD-Drive and CLOVER stayed within 0.3 m of straight ahead. All five learned configurations scored **4.0 RFS** on this frame. The [poster](docs/ROB535_Team11_Poster.pdf) also shows a highway example and a case where the vehicle starts from rest.
+
+## What remains open
+
+Camera geometry, the mix of driving scenes, and the scoring rule all change between benchmarks. Their individual contributions to the ranking change remain open. The NAVSIM results cover 14 of 136 logs, the TransFuser results use one seed, and only five Waymo frames exceeded 25 m/s.
 
 ## Explore the code
 
@@ -54,4 +71,4 @@ python scripts/make_transfer_table.py --e0 results/e0 \
   --out results/tables
 ```
 
-Full inference requires separate access to the datasets and model checkpoints. The NAVSIM scores cover a 14-log subset, and both TransFuser variants use seed 0. Rankings and effects reported here apply to those runs.
+Full inference requires separate access to the datasets and released model checkpoints.
